@@ -5,25 +5,31 @@ Dieses Handbuch führt Schritt für Schritt von der Installation bis zur fertige
 **Benötigt werden:**
 
 1. **VS Code** ab Version 1.125
-2. Die **Python-Extension** `ms-python.python` — Datenschmiede deklariert sie als Abhängigkeit; beim regulären Marketplace-Install wird sie automatisch mitinstalliert
+2. Die **Python-Extension** `ms-python.python` — Datenschmiede deklariert sie als Abhängigkeit; beim Einspielen der Extension wird sie normalerweise automatisch mitinstalliert. Schlägt das fehl (etwa ohne Marketplace-Zugriff), muss sie vorher installiert werden
 3. **Python 3.10 oder neuer** mit `pandas` und `numpy`
 
 ```bash
-pip install pandas numpy faker openpyxl duckdb
+pip install pandas numpy faker openpyxl pyarrow duckdb
 ```
 
-Nur `pandas` und `numpy` sind Pflicht. `faker` braucht der Faker-Generator, `openpyxl` der Dateityp Excel, und `duckdb` senkt bei großen Läufen den Speicherbedarf (siehe [Performance](Performance)). Fehlt eine Python-3.10+-Installation, weist die Extension beim Aktivieren einmal pro Sitzung darauf hin. Fehlende Pakete meldet der Lauf später mit **Ein-Klick-Installation** in einem sichtbaren Terminal — vorab muss also nichts weiter eingerichtet werden.
+Nur `pandas` und `numpy` sind Pflicht. `faker` braucht der Faker-Generator, `openpyxl` der Dateityp Excel, `pyarrow` der Dateityp Parquet, und `duckdb` senkt bei großen Läufen den Speicherbedarf (siehe [Performance](Performance)). Fehlt eine Python-3.10+-Installation, weist die Extension beim Aktivieren einmal pro Sitzung darauf hin. Fehlende Pakete meldet der Lauf später mit **Ein-Klick-Installation**: `pip` startet dann als sichtbare Aufgabe im Terminal, direkt mit dem verknüpften Interpreter — vorab muss also nichts weiter eingerichtet werden.
 
-**Aus dem Quellcode** (solange die Extension nicht im Marketplace liegt):
+**Aus einem Release:** Die Extension wird nicht über den Marketplace verteilt, sondern als `.vsix`-Paket. Fertige Pakete liegen unter [Releases](https://github.com/m-lange/datenschmiede/releases): die `.vsix` der gewünschten Version herunterladen und in VS Code über die Befehlspalette → **„Extensions: Install from VSIX…“** auswählen. Auf der Kommandozeile geht dasselbe mit:
+
+```bash
+code --install-extension datenschmiede-td-<version>.vsix
+```
+
+**Aus dem Quellcode:**
 
 ```bash
 git clone https://github.com/m-lange/datenschmiede.git
 cd datenschmiede
 npm install
-npm run package
+npm run vsix        # baut datenschmiede-td-<version>.vsix im Projektordner
 ```
 
-Anschließend den Ordner in VS Code öffnen und mit **F5** („Extension ausführen“) ein Extension-Development-Host-Fenster starten. In diesem Profil muss `ms-python.python` installiert sein (bei einem frischen Profil ggf. einmalig manuell).
+Zum Ausprobieren ohne Paket den Ordner in VS Code öffnen und mit **F5** („Extension ausführen“) ein Extension-Development-Host-Fenster starten. In diesem Profil muss `ms-python.python` installiert sein (bei einem frischen Profil ggf. einmalig manuell).
 
 ## 2. Schnellstart: die Beispielprojekte
 
@@ -33,6 +39,7 @@ Der Ordner [`samples/`](https://github.com/m-lange/datenschmiede/tree/main/sampl
 erDiagram
     warengruppen ||--o{ produkte : "40..80 je Gruppe"
     kunden ||--o{ bestellungen : "1..5 je Kunde"
+    kunden |o--o{ kunden : "geworben_von (Hierarchie)"
     bestellungen ||--o{ positionen : "1..4 je Bestellung"
     bestellungen ||--|| lieferungen : "genau 1"
     produkte ||--o{ positionen : "referenziert"
@@ -42,6 +49,7 @@ erDiagram
         string kunden_nr PK "K-100000, laufende_nummer"
         string land "Nachschlageliste laender"
         string waehrung "gleiche Listenzeile wie land"
+        string geworben_von FK "eigene Tabelle, Tiefe höchstens 3"
     }
     warengruppen {
         string gruppe_id PK "führende Nachschlageliste: 8 Zeilen"
@@ -52,20 +60,23 @@ erDiagram
         string ean "ean13 über own_column"
     }
     bestellungen {
-        string bestell_nr PK "ORD-000001"
+        string bestell_nr PK "B-2026-00000001, Datei als JSON"
         string kunden_nr FK "treibende FK-Spalte"
     }
     positionen {
         integer position_id PK
         string bestell_nr FK "treibend"
         string artikel_nr FK "gewöhnlicher FK"
-        decimal einzelpreis "elternwert über artikel_nr"
+        integer pos "Sequence, je Bestellung neu"
+        decimal einzelpreis "Related Value über artikel_nr"
     }
     lieferungen {
         string liefer_nr PK
-        string bestell_nr FK "genau 1 je Bestellung"
+        string bestell_nr FK "eindeutig: genau 1 je Bestellung"
     }
 ```
+
+Drei Dinge zeigt das Beispiel zusätzlich: `geworben_von` macht aus den Kunden eine **Hierarchie** (Kunden werben Kunden, 70 % stehen an der Spitze), die Bestellungen werden als **JSON** geschrieben, in dem jede Bestellung ihre Positionen und ihre Lieferung enthält, und **Seed** und **Stichtag** sind gesetzt — jeder Lauf erzeugt dieselben Datensätze.
 
 **So probiert man es aus:**
 
@@ -81,13 +92,19 @@ Das Datenschmiede-Symbol in der Aktivitätsleiste öffnet vier Ansichten über d
 
 ![Die vier Ansichten der Seitenleiste](images/sidebar.png)
 
-Beschriftet wird mit dem Namen **aus** der Datei — der Dateiname steht nur im Tooltip, zusammen mit der gerendert dargestellten Beschreibung. Ein Klick öffnet die Datei im passenden Editor. Die Schema-Ansicht verschachtelt die Tabellen nach ihrem `schema`-Feld und hat einen **Filter** in der Titelleiste.
+Beschriftet wird mit dem Namen **aus** der Datei — der Dateiname steht nur im Tooltip, zusammen mit der gerendert dargestellten Beschreibung. Ein Klick öffnet die Datei im passenden Editor. Die Schema-Ansicht verschachtelt die Tabellen nach ihrem `schema`-Feld und hat in der Titelleiste einen **Filter** („Schema filtern…“, aufgehoben über „Schema-Filter aufheben“) und „Alle aufklappen“.
+
+Die Ansichten sind nicht nur zum Lesen da:
+
+- **+** in der Titelzeile jeder Ansicht legt eine neue Datei dieser Art an; eine leere Ansicht sagt, wofür sie da ist, und bietet das Anlegen der ersten Datei an
+- ein Projekt lässt sich direkt aus seiner Zeile **erzeugen**, eine Tabelle als **Vorschau** öffnen
+- das Kontextmenü jeder Datei bietet „Als Text öffnen“, „Im Explorer anzeigen“ und „Löschen…“, bei Tabellen, Listen und Generatoren außerdem „Verwendungen anzeigen“ und „Umbenennen…“ (siehe [Schritt 9](#9-fehler-finden-die-problems-ansicht))
 
 Das ist der schnellste Weg durch ein gewachsenes Projekt: Statt sich durch Ordner zu klicken, sieht man die *logische* Struktur — und findet eine Tabelle über ihren Namensraum, auch wenn ihre Datei ganz woanders liegt.
 
 ## 4. Eine Tabelle definieren (`.td`)
 
-Neue Tabellen entstehen über **„Datenschmiede: Neue Tabelle erstellen…“** (Befehlspalette <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>P</kbd> oder Rechtsklick im Explorer). Jede `.td`-Datei beschreibt **eine Tabelle** und öffnet als grafischer Editor.
+Neue Tabellen entstehen über **„Datenschmiede: Neue Tabelle erstellen…“** (Befehlspalette <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>P</kbd>, **+** in der Schema-Ansicht oder Rechtsklick im Explorer → **Datenschmiede**). Jede `.td`-Datei beschreibt **eine Tabelle** und öffnet als grafischer Editor.
 
 ### Tab „Übersicht“: Identität und Ausgabe
 
@@ -101,7 +118,12 @@ Neue Tabellen entstehen über **„Datenschmiede: Neue Tabelle erstellen…“**
 
 ![Table Editor, Spalten-Grid](images/table-editor-spalten.png)
 
-Eine Zeile je Spalte mit Name, Datentyp, Beschreibung, den Checkboxen **PK**/**FK** und dem **Spaltengenerator**. Zeilen lassen sich hinzufügen, verschieben und entfernen; Spaltenbreiten passen sich dem Inhalt an und sind per Ziehgriff einstellbar.
+Eine Zeile je Spalte mit Name, Datentyp, Beschreibung, den Checkboxen **PK**, **FK** und **UQ**, dem Feld **Leer %** und dem **Spaltengenerator**. Zeilen lassen sich hinzufügen, verschieben und entfernen; Spaltenbreiten passen sich dem Inhalt an und sind per Ziehgriff einstellbar. Das **Auge** in den Zeilenaktionen nimmt eine Spalte aus der Ausgabedatei heraus — ihre Werte werden trotzdem erzeugt, etwa für andere Generatoren.
+
+- **UQ** macht eine Spalte **eindeutig**: jeder Wert kommt höchstens einmal vor. Die einzige Primärschlüssel-Spalte einer Tabelle ist es immer; bei einem Primärschlüssel aus mehreren Spalten ist es ihre Kombination.
+- **Leer %** legt fest, bei wie viel Prozent der Datensätze die Spalte **keinen Wert** bekommt — genau dieser Anteil, nicht nur im Mittel.
+
+Die Einzelheiten stehen in der [Funktionalen Dokumentation](Funktionale-Dokumentation#tabellen-td).
 
 ### Fremdschlüssel setzen
 
@@ -109,13 +131,13 @@ Ein Klick auf die **FK-Checkbox** öffnet den Auswahl-Dialog:
 
 ![FK-Dialog mit Live-Suche und Schema-Baum](images/table-editor-fk-dialog.png)
 
-Oben eine **Live-Suche** über alle Tabellen und Spalten des Workspace, darunter der **Schema-Baum**. Ausgewählt wird eine **Spalte** — damit stehen Ziel-Tabelle und Ziel-Spalte in einem Schritt fest. Der Generator **Fremdschlüssel** wird dabei automatisch zugewiesen.
+Oben eine **Live-Suche** über alle Tabellen und Spalten des Workspace, darunter der **Schema-Baum**. Ausgewählt wird eine **Spalte** — damit stehen Ziel-Tabelle und Ziel-Spalte in einem Schritt fest. Der Fremdschlüssel-Generator wird dabei automatisch zugewiesen; die Zelle zeigt danach das Ziel (`Fremdschlüssel → shop.core.kunden.kunden_nr`). Auch die eigene Tabelle steht zur Auswahl (*diese Tabelle*): Ein solcher Verweis macht aus ihr eine **Hierarchie**, im Beispiel die Spalte `geworben_von` der Kunden.
 
-> **Wichtig:** Die **erste** FK-Spalte einer Tabelle ist die *treibende*. Sie bestimmt zusammen mit der Kardinalität aus dem Projekt, wie viele Datensätze die Tabelle bekommt. Jede weitere FK-Spalte zieht nur Werte.
+> **Wichtig:** Die **erste** FK-Spalte einer Tabelle, die auf eine *andere* Tabelle zeigt, ist die *treibende*. Sie bestimmt zusammen mit der Kardinalität aus dem Projekt, wie viele Datensätze die Tabelle bekommt. Jede weitere FK-Spalte zieht nur Werte.
 
 ### Generator wählen und konfigurieren
 
-Die Auswahlliste in der Spalte „Spaltengenerator“ bietet alle eingebauten und alle im Workspace gefundenen eigenen Generatoren. Der **Stift** daneben öffnet den Parameter-Dialog:
+Die Auswahlliste in der Spalte „Spaltengenerator“ bietet alle eingebauten und alle im Workspace gefundenen eigenen Generatoren. Der **Stift** in den Zeilenaktionen öffnet den Parameter-Dialog:
 
 ![Parameter-Dialog eines Generators](images/table-editor-generator-dialog.png)
 
@@ -131,15 +153,19 @@ Damit bekommt zum Beispiel jeder Datensatz eine Faker-Locale passend zu seinem L
 
 ![Vorschau-Dialog mit 20 generierten Datensätzen](images/table-editor-vorschau.png)
 
-Der **Vorschau-Knopf** in der Toolbar erzeugt 20 Datensätze mit der aktuellen Konfiguration — inklusive aller referenzierten Tabellen — über denselben Python-Läufer wie der echte Lauf. Die Vorschau braucht **kein Projekt**: Sie nutzt die in VS Code aktive Python-Umgebung. Geschrieben wird nichts.
+Der **Vorschau-Knopf** in der Toolbar erzeugt 20 Datensätze mit der aktuellen Konfiguration — inklusive aller referenzierten Tabellen — über denselben Python-Läufer wie der echte Lauf. Die Vorschau braucht **kein Projekt**: Sie nutzt die in VS Code aktive Python-Umgebung. Geschrieben wird nichts; leere Werte erscheinen als `NULL`.
 
 Gut zu erkennen ist dabei die **Zeilen-Konsistenz** der Nachschlagelisten: Ein Kunde mit Land „CH“ bekommt aus derselben Listenzeile die Währung „CHF“.
 
 > **Hinweis:** Die Anzahl zu erzeugender Datensätze gehört bewusst **nicht** zur Tabellendefinition, sondern wird je Testdatenprojekt festgelegt.
 
+### Tabellen importieren statt anlegen
+
+Wo es die Tabellen schon gibt — als `CREATE TABLE`-Skript, als BigQuery-Dataset oder als Datendateien —, leitet **„Datenschmiede: Tabellen importieren…“** die Definitionen daraus ab. Alles Gefundene erscheint zuerst in einem **Review**, in dem Tabellen und Spalten abgewählt, umbenannt und einem Schema zugeordnet werden; erst danach entstehen die Dateien, auf Wunsch samt Testdatenprojekt. Die Quellen und Regeln stehen unter [Tabellen aus Bestand importieren](Funktionale-Dokumentation#tabellen-aus-bestand-importieren).
+
 ## 5. Nachschlagelisten (`.lkp`)
 
-Eine Nachschlageliste ist eine gewichtete Wertetabelle, aus der der Nachschlagelisten-Generator und eigene Generatoren ziehen. Anlegen über **„Datenschmiede: Neue Nachschlageliste erstellen…“**.
+Eine Nachschlageliste ist eine gewichtete Wertetabelle, aus der der Nachschlagelisten-Generator und eigene Generatoren ziehen. Anlegen über **„Datenschmiede: Neue Nachschlageliste erstellen…“** oder aus einer CSV-Datei über **„Datenschmiede: Neue Nachschlageliste aus CSV…“**.
 
 ![Lookup Editor, Übersicht mit Verteilungs-Diagramm](images/lookup-editor-uebersicht.png)
 
@@ -148,6 +174,8 @@ Der **Übersicht**-Tab zeigt Name, Beschreibung und ein **Verteilungs-Diagramm**
 ![Lookup Editor, Werte-Grid](images/lookup-editor-werte.png)
 
 Der **Werte**-Tab ist ein Grid mit beliebig vielen Wertespalten und der festen **Gewichtsspalte** am Ende. Spalten werden über ihre Kopfzelle umbenannt; die Phantom-Kopfzelle **„+ Neue Spalte“** legt beim Tippen eine neue an. Die Gewichte sind frei — gezogen wird proportional, die Summe muss nicht 100 ergeben.
+
+Werte müssen nicht getippt werden: Ein in Excel kopierter Zellblock lässt sich mit <kbd>Strg</kbd>+<kbd>V</kbd> direkt ins Grid einfügen, **„Zeilen einfügen“** hängt den Inhalt der Zwischenablage ans Ende an, und **„CSV importieren…“** übernimmt die Zeilen einer CSV-Datei — mit Gewichten aus einer ihrer Spalten oder aus der Häufigkeit jeder Zeile.
 
 **Zeilen-Konsistenz:** Je Datensatz wird **eine Zeile** gezogen. Alle Spalten, die aus derselben Liste ziehen, lesen dieselbe Zeile — auch über FK-verbundene Tabellen hinweg.
 
@@ -174,7 +202,7 @@ Die vollständige `ctx`-API und alle Beispiele stehen unter [Generatoren](Genera
 
 ## 7. Das Ausgabeformat festlegen
 
-In der Karte **Ausgabe** des Übersicht-Tabs steht, wie die Tabelle geschrieben wird: **CSV**, **Excel**, **JSON**, **XML**, **feste Satzlänge**, **temporäre Tabelle** (wird erzeugt, aber nicht geschrieben) oder ein **eigener Dateigenerator**.
+In der Karte **Ausgabe** des Übersicht-Tabs steht, wie die Tabelle geschrieben wird: **CSV**, **Excel**, **JSON**, **XML**, **feste Satzlänge**, **SQL** (ein Skript mit `INSERT`-Anweisungen für eine von fünf Datenbanken), **Parquet**, **temporäre Tabelle** (wird erzeugt, aber nicht geschrieben) oder ein **eigener Dateigenerator**.
 
 Der **Dateiname** ist ein Tag-Feld: fester Text frei editierbar, dynamische Teile wie Datum, Zeitstempel, Schema oder Datensatzanzahl als klickbare Tags.
 
@@ -182,9 +210,11 @@ JSON, XML und feste Satzlänge bringen einen zusätzlichen Tab mit, in dem der A
 
 ![Tab „Satzaufbau“ bei fester Satzlänge](images/table-editor-satzaufbau.png)
 
-Der **Play-Knopf in der Editor-Titelleiste** (<kbd>Strg</kbd>+<kbd>F5</kbd>) erzeugt daraus 20 Datensätze als **fertige Datei** und öffnet sie als ungespeicherten Editor:
+In der Zielstruktur von JSON und XML lassen sich außerdem die Datensätze einer anderen Tabelle verschachteln — im Beispiel stehen die Positionen und die Lieferung in ihrer Bestellung (siehe [Kind-Datensätze](Ausgabeformate#kind-datensätze-verschachteln)).
 
-![Datei-Vorschau als ungespeicherter Editor](images/table-editor-datei-vorschau.png)
+Der **Play-Knopf in der Editor-Titelleiste** (<kbd>Strg</kbd>+<kbd>F5</kbd>) erzeugt daraus 20 Datensätze als **fertige Datei** und öffnet sie als schreibgeschützten Vorschau-Editor — für jeden Dateityp außer den Binärformaten Excel und Parquet:
+
+![Datei-Vorschau als schreibgeschützter Editor](images/table-editor-datei-vorschau.png)
 
 Alle Einstellungen je Dateityp stehen unter [Ausgabeformate](Ausgabeformate).
 
@@ -198,8 +228,9 @@ Ein Testdatenprojekt bündelt eine Auswahl von Tabellen mit Datensatzanzahl, ver
 
 - **Python-Interpreter**: Status samt Version und **„Ändern…“**-Knopf. Öffnet man ein Projekt ohne verknüpften Interpreter, fragt die Extension aktiv danach
 - **Zusätzliche Python-Pakete**: eine `requirements.txt` mit dem, was eigene Generatoren über `pandas`/`numpy` hinaus brauchen. Vor jedem Lauf wird der Interpreter dagegen geprüft
+- **Seed** und **Stichtag**: Mit einem Seed erzeugt dasselbe Projekt wieder dieselben Datensätze; der Stichtag ist das „Heute“ der erzeugten Datumswerte. Darunter steht, womit der letzte Lauf lief, und **„Beide übernehmen“** trägt diese Werte ein — so lässt sich jeder Lauf nachträglich wiederholen
 - **Ausgabeordner** als Tag-Feld, z. B. `output/webshop_{date}`
-- **„Generierte Dateien“**: je Tabelle die Dateiname-Vorlage und die berechnete Datensatzanzahl — bei referenzierten Tabellen die Kardinalität entlang der FK-Kette multipliziert (`2.000 × 1..5 → 2.000..10.000`)
+- **„Generierte Dateien“**: je Tabelle die Dateiname-Vorlage und die berechnete Datensatzanzahl — bei referenzierten Tabellen die Kardinalität entlang der FK-Kette multipliziert (`2.000 × 1..5 → 2.000..10.000`) —, daneben unter **„Letzter Lauf“** die Anzahl, die der letzte Lauf wirklich erzeugt hat
 
 ### Tab „Tabellen“
 
@@ -207,22 +238,34 @@ Ein Testdatenprojekt bündelt eine Auswahl von Tabellen mit Datensatzanzahl, ver
 
 Alle Tabellen des Workspace als Baum, gruppiert nach den Segmenten ihres Schemas. Ein Suchfeld filtert live.
 
-- **Checkbox**: Auswählen nimmt alle über Fremdschlüssel und Generator-Referenzen (rekursiv) benötigten Tabellen automatisch mit. Benötigte Tabellen lassen sich nicht abwählen, solange eine andere ausgewählte sie referenziert — so bleibt jede FK-Spalte auflösbar
+- **Checkbox**: Auswählen nimmt alle über Fremdschlüssel und Generator-Referenzen (rekursiv) benötigten Tabellen automatisch mit — ebenso die Tabellen, deren Datensätze in der Datei einer ausgewählten verschachtelt werden. Benötigte Tabellen lassen sich nicht abwählen, solange eine andere ausgewählte sie referenziert — so bleibt jede FK-Spalte auflösbar. Kommt ein Verweis auf eine Tabelle außerhalb des Projekts später dazu, steht sie ohne Häkchen da, und die Problems-Ansicht meldet es
 - **Datensätze**: **primäre** Tabellen (ohne ausgehenden Fremdschlüssel) bekommen eine feste Gesamtanzahl; **referenzierte** die Anzahl **je Datensatz** der referenzierten Tabelle — als feste Zahl (`5`) oder Bereich (`1..3`)
 
 ### Tab „ER-Diagramm“
 
 ![Projekt-Editor, ER-Diagramm](images/projekt-editor-diagramm.png)
 
-Zeigt die Beziehungen spaltengenau, mit der Kardinalität am Pfeil und der Datensatzanzahl im Kasten — geschätzt aus der Konfiguration und, nach dem ersten Lauf, tatsächlich gezählt. Ein Klick auf einen Kasten öffnet die zugehörige `.td`-Datei.
+Zeigt die Beziehungen spaltengenau, mit der Kardinalität am Pfeil und der Datensatzanzahl im Kasten — geschätzt aus der Konfiguration und, nach dem ersten Lauf, tatsächlich gezählt. Ein Verweis auf die eigene Tabelle erscheint als Schleife. Ein Klick auf einen Kasten öffnet die zugehörige `.td`-Datei.
+
+Die Ansicht zeigt zunächst das ganze Diagramm; Ziehen und das Mausrad verschieben sie, <kbd>Strg</kbd>+Mausrad zoomt. **„Alle Spalten“** zeigt in den Kästen alle Spalten statt nur der Schlüsselspalten, **„SVG“** speichert das Diagramm als eigenständige Datei.
 
 ### Der Lauf
 
 ![Generator-Lauf mit Fortschrittsanzeige und Protokoll](images/generator-lauf.png)
 
-Während des Laufs erscheint eine **abbrechbare Benachrichtigung** mit Fortschrittsbalken, und das **Lauf-Protokoll** im Ausgabekanal „Datenschmiede“ schreibt live mit: je Tabelle die Spalten mit Häkchen, Datensatzzahlen und geschriebene Dateien — inklusive `ctx.log`-Ausgaben eigener Generatoren und vollständiger Python-Tracebacks im Fehlerfall.
+Während des Laufs erscheint eine **abbrechbare Benachrichtigung** mit Fortschrittsbalken, und das **Lauf-Protokoll** im Ausgabekanal „Datenschmiede“ schreibt live mit: Seed und Stichtag des Laufs, je Tabelle die Spalten mit Häkchen, Datensatzzahlen und geschriebene Dateien — inklusive `ctx.log`-Ausgaben eigener Generatoren und vollständiger Python-Tracebacks im Fehlerfall.
 
-Das Ergebnis: eine Datei je Tabelle gemäß ihrer Ausgabe-Konfiguration im aufgelösten Ausgabeordner.
+Das Ergebnis: eine Datei je Tabelle gemäß ihrer Ausgabe-Konfiguration im aufgelösten Ausgabeordner — und, sobald Tabellen als SQL geschrieben wurden, ein Ladeskript `load_order.sql` mit ihrer Reihenfolge und den Fremdschlüsseln.
+
+### Ohne Editor: die Kommandozeile
+
+Dasselbe Projekt lässt sich auch in einem Terminal oder einer Pipeline erzeugen. **„Datenschmiede: Kommandozeile kopieren“** (Befehlspalette bei offenem Projekt, Kontextmenü des Projekts in Seitenleiste und Explorer) legt den fertigen Aufruf in die Zwischenablage:
+
+```bash
+node <Erweiterung>/dist/cli.js run webshop.tdproject
+```
+
+Er braucht **Node.js** ab Version 20 und liest dieselben Dateien wie der Run-Knopf. Optionen, `validate` und Rückgabewerte stehen unter [Kommandozeile](Funktionale-Dokumentation#kommandozeile).
 
 ## 9. Fehler finden: die Problems-Ansicht
 
@@ -230,15 +273,18 @@ Eine Workspace-weite Hintergrund-Prüfung validiert **alle** Datenschmiede-Datei
 
 ![Problems-Ansicht mit Datenschmiede-Meldungen](images/problems.png)
 
-Gemeldet werden unter anderem fehlende FK-Ziele, ungültige Generator-Parameter, `{spalte}`-Platzhalter auf nicht existierende Spalten, Referenzen auf umbenannte oder gelöschte Dateien, zyklische Referenzen, fehlende Gewichte, Python-Syntaxfehler in `.tdgen`-Zellen und kaputtes TOML/CSV mit genauer Zeile und Spalte.
+Gemeldet werden unter anderem fehlende FK-Ziele, Tabellen, die ein Projekt braucht, aber nicht enthält, ungültige Generator-Parameter, `{spalte}`-Platzhalter auf nicht existierende Spalten, Referenzen auf umbenannte oder gelöschte Dateien, zyklische Referenzen, Leer-Anteile, die nicht gehen (etwa am Primärschlüssel), fehlende Gewichte, doppelte Namen, Python-Syntaxfehler in `.tdgen`- und `.filegen`-Zellen und kaputtes TOML/CSV mit genauer Zeile und Spalte.
 
-**Wichtig für die tägliche Arbeit:** Dateien dürfen umbenannt und verschoben werden, ohne dass Referenzen brechen — referenziert wird über logische Namen. Wird dagegen ein *Name* geändert oder eine Datei gelöscht, melden alle betroffenen Stellen das sofort.
+### Umbenennen, ohne Verweise zu brechen
+
+Dateien dürfen umbenannt und verschoben werden, ohne dass Referenzen brechen — referenziert wird über logische Namen. Wird dagegen ein *Name* geändert — einer Tabelle, Spalte, Nachschlageliste, Listenspalte oder eines Generators —, bietet die Extension an, alle Verweise darauf nachzuziehen. **„Umbenennen…“** im Kontextmenü erledigt dasselbe ausdrücklich in einem Schritt, **„Verwendungen anzeigen“** listet vorher, wo ein Name überall steht. Was sich trotzdem nicht mehr auflösen lässt — etwa nach dem Löschen einer Datei —, melden alle betroffenen Stellen sofort. Mehr dazu unter [Umbenennen und Verwendungen](Funktionale-Dokumentation#umbenennen-und-verwendungen).
 
 ## 10. Tipps
 
-- **Rohtext bearbeiten:** Jede Datei lässt sich per Rechtsklick auf den Tab → **„Reopen Editor With…“ → Text Editor** als Klartext öffnen — z. B. um kaputtes TOML zu reparieren oder Änderungen im Git-Diff zu prüfen.
+- **Rohtext bearbeiten:** Jede Datei lässt sich per Rechtsklick auf den Tab → **„Reopen Editor With…“ → Text Editor** (oder „Als Text öffnen“ in der Seitenleiste) als Klartext öffnen — mit Syntaxhervorhebung, z. B. um kaputtes TOML zu reparieren oder Änderungen im Git-Diff zu prüfen.
 - **Git-Diffs bleiben klein:** Alle Editoren schreiben ihre Dateien in einem festen, diff-freundlichen Layout.
 - **Vorschau statt Testlauf:** Beide Vorschauen funktionieren jederzeit ohne Projekt — ideal beim Feilen an Generator-Parametern oder am Satzaufbau.
+- **Wiederholbare Läufe:** Seed und Stichtag im Projekt setzen — dann erzeugt jeder Lauf, an jedem Tag, dieselben Datensätze. Eine neue Tabelle oder Spalte lässt die Werte aller übrigen dabei unverändert.
 - **Temporäre Tabellen für Wertevorräte:** Eine Tabelle, aus der nur andere ziehen, braucht keine Datei zu schreiben.
 - **Beschreibungen nutzen:** Markdown-Beschreibungen an Tabellen, Spalten, Listen und Generatoren sind die eingebaute Dokumentation des Datenmodells — sie erscheinen auch in Tooltips und Auswahllisten. Das Beispielprojekt macht es vor.
 - **Bei großen Läufen `duckdb` installieren:** Das senkt den Spitzenspeicher deutlich, siehe [Performance](Performance).

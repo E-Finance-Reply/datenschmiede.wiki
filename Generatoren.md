@@ -2,31 +2,75 @@ Jede Spalte einer Tabelle kann einen **Generator** bekommen, der beim Lauf ihre 
 
 ## Generator zuweisen
 
-Im Tab **Spalten** des Table Editors trägt jede Zeile ganz rechts die Spalte **Spaltengenerator**: eine Auswahlliste mit allen eingebauten und allen im Workspace gefundenen eigenen Generatoren (letztere unter „Eigene Generatoren“, mit ihrer Beschreibung als Tooltip). Der **Stift** daneben öffnet den Parameter-Dialog.
+Im Tab **Spalten** des Table Editors trägt jede Zeile die Spalte **Spaltengenerator**: eine Auswahlliste mit allen eingebauten (unter „Eingebaute Generatoren“) und allen im Workspace gefundenen eigenen Generatoren (unter „Eigene Generatoren“, mit ihrer Beschreibung als Tooltip). Der **Stift** in den Zeilenaktionen öffnet den Parameter-Dialog.
 
 ![Parameter-Dialog eines Generators](images/table-editor-generator-dialog.png)
 
-Der Dialog zeigt je Parameter ein zum Datentyp passendes Eingabefeld: Zahlenfelder, Datumsfelder, Auswahllisten bei vorgegebenen Werten und Auswahlbäume für Referenzen (Tabelle, Spalte, Nachschlageliste). Nach dem Schließen zeigt die Zelle den **Anzeige-Text** der Konfiguration, z. B. `Random Int: 1 … 100` oder `laufende_nummer: K-100000 aufsteigend`.
+Der Dialog zeigt je Parameter ein zum Datentyp passendes Eingabefeld: Zahlenfelder, Datums-, Zeitstempel- und Uhrzeitfelder, Auswahllisten bei vorgegebenen Werten und Auswahlbäume für Referenzen (Tabelle, Spalte, Nachschlageliste). Nach dem Schließen zeigt die Zelle den **Anzeige-Text** der Konfiguration, z. B. `Random Int: 1 … 100` oder `laufende_nummer (prefix: K-, start: 100000, stellen: 6)`.
 
-Ohne Generator greift ein sinnvoller **Standard je Datentyp** — laufende Nummer bei `integer`, UUID4 bei `uuid`, Zufallsdatum bei `date`, und so weiter. Derselbe Standard lässt sich auch ausdrücklich auswählen.
+Ohne Generator greift ein sinnvoller **Standard je Datentyp** — laufende Nummer bei `integer`, UUID4 bei `uuid`, ein Datum der letzten 365 Tage vor dem Stichtag bei `date`, und so weiter. Derselbe Standard lässt sich mit **Default by Type** auch ausdrücklich auswählen.
+
+Wie viele Werte leer bleiben (**Leer %**) und ob sie eindeutig sein müssen (**UQ**), steht nicht im Generator, sondern an der Spalte: Der Generator erzeugt immer vollständige Werte, der Lauf zieht doppelte gezielt neu und leert zuletzt den gewünschten Anteil — siehe [Tabellen](Funktionale-Dokumentation#tabellen-td).
 
 ## Eingebaute Generatoren
 
-| Generator | Erzeugt | Parameter |
-| --- | --- | --- |
-| **Standard je Datentyp** | den Vorgabewert des Datentyps (laufende Nummer, UUID4, Zufallsdatum, …) | — |
-| **Random Int** | gleichverteilte Ganzzahlen in `[min, max]` | `min`, `max` |
-| **Random Float** | gleichverteilte Gleitkommazahlen, gerundet | `min`, `max`, `decimals` |
-| **Faker** | realistische Werte über [faker](https://faker.readthedocs.io/) | `provider`, `locale` (je als Auswahlliste) |
-| **Nachschlageliste** | gewichtete Werte aus einer `.lkp`-Liste | `list`, `column` |
-| **Kombinieren** | eine Vorlage aus Werten anderer Spalten | `template` |
-| **Fremdschlüssel** | Werte aus der referenzierten Spalte | — (kommt aus `fk_table`/`fk_column`) |
+Die Auswahlliste nennt die Generatoren mit ihrem Namen; in der `.td`-Datei steht die Kennung (`generator = "…"`).
 
-**Nachschlageliste**: Je Datensatz wird **eine Zeile** gezogen — alle Spalten, die aus derselben Liste ziehen, lesen dieselbe Zeile. Zieht ein Kunde `land` = „CH“, liefert `waehrung` aus derselben Zeile „CHF“. Das gilt auch über FK-verbundene Tabellen hinweg, sodass die Bestellung eines Schweizer Kunden ebenfalls „CHF“ bekommt. Details unter [Nachschlagelisten](Funktionale-Dokumentation#nachschlagelisten-lkp).
+| Generator | Kennung | Erzeugt | Parameter |
+| --- | --- | --- | --- |
+| **Default by Type** | `default` | den Standard des Datentyps (laufende Nummer, UUID4, Zufallsdatum, …) | — |
+| **Random Int** | `random-int` | gleichverteilte Ganzzahlen in `[min, max]` | `min`, `max` |
+| **Random Float** | `random-float` | gleichverteilte Gleitkommazahlen, gerundet | `min`, `max`, `decimals` |
+| **Normal Distribution** | `normal` | normalverteilte Zahlen um einen Mittelwert, auf Wunsch begrenzt | `mean`, `stddev`, `min`, `max`, `decimals` |
+| **Date Range** | `date-range` | gleichverteilte Datumswerte zwischen zwei Grenzen, auf Wunsch nur Montag bis Freitag | `min`, `max`, `business_days` |
+| **Timestamp Range** | `datetime-range` | gleichverteilte Zeitstempel (sekundengenau) | `min`, `max` |
+| **Time Range** | `time-range` | gleichverteilte Uhrzeiten (sekundengenau), etwa `08:00` bis `17:00` | `min`, `max` |
+| **Date Offset** | `date-offset` | ein Datum in zufälligem Abstand zu einer anderen Datumsspalte desselben Datensatzes | `base`, `min`, `max`, `unit` |
+| **Sequence** | `sequence` | laufende Nummer, auf Wunsch in ein Muster gesetzt und je Wert einer anderen Spalte neu beginnend | `start`, `step`, `pattern`, `restart_by` |
+| **Pattern** | `pattern` | zufälligen Text fester Form nach einer Maske | `mask` |
+| **Choice** | `choice` | einen von wenigen festen Werten, auf Wunsch gewichtet | `values`, `weights` |
+| **Constant** | `constant` | in jedem Datensatz denselben Wert | `value` |
+| **Faker** | `faker` | realistische Werte über [faker](https://faker.readthedocs.io/) | `provider`, `locale` (je als Auswahlliste) |
+| **Lookup List** | `lookup` | gewichtete Werte aus einer `.lkp`-Liste | `list`, `column` |
+| **Combine** | `combine` | eine Vorlage aus Werten anderer Spalten | `template` |
+| **Related Value** | `related` | den Wert einer Spalte genau des Datensatzes, auf den ein Fremdschlüssel zeigt | `fk`, `column` |
+| **Foreign Key** | `foreign-key` | Werte aus der referenzierten Spalte | — (kommt aus `fk_table`/`fk_column`); bei einer Hierarchie `max_depth` |
 
-**Fremdschlüssel** wird beim Anhaken der FK-Checkbox automatisch und fest zugewiesen. Die **erste** FK-Spalte einer Tabelle ist die *treibende*: Sie bestimmt zusammen mit der Kardinalität des Projekts die Datensatzanzahl. Weitere FK-Spalten ziehen nur Werte, ohne die Anzahl zu beeinflussen.
+Parameterpaare, die geordnet sein müssen (`min` nicht größer als `max`), prüfen Table Editor und Problems-Ansicht nach derselben Regel, sobald beide einen festen Wert haben.
 
-**Kombinieren** ersetzt `{spaltenname}`-Platzhalter je Datensatz durch den Wert dieser Spalte, z. B. `{vorname}.{nachname}@example.com`. Die referenzierten Spalten werden dadurch garantiert vorher erzeugt.
+### Zahlen
+
+**Random Int** und **Random Float** ziehen gleichverteilt; Random Float rundet auf `decimals` Nachkommastellen.
+
+**Normal Distribution** erzeugt normalverteilte Zahlen um einen Mittelwert (`mean`) mit der Standardabweichung `stddev` — viele Werte in der Mitte, wenige weit draußen, wie bei einem Warenkorbwert oder einer Dauer. Mit `min`/`max` liegt kein Wert außerhalb: Was außerhalb läge, wird neu gezogen, statt auf die Grenze gesetzt zu werden, wo sich die Werte sonst stauen. Gerundet wird auf `decimals` Stellen (Standard 2, in einer `integer`-Spalte ganze Zahlen).
+
+### Datum und Uhrzeit
+
+**Date Range**, **Timestamp Range** und **Time Range** ziehen gleichverteilt zwischen `min` und `max` (beide eingeschlossen). Die Grenzen von Datum und Zeitstempel dürfen **relativ** sein: `today` oder `now`, auf Wunsch verschoben um Tage (`d`), Wochen (`w`), Monate (`m`), Jahre (`y`) oder Stunden (`h`) — `today-90d` bis `today` sind die letzten neunzig Tage, `now-12h` bis `now` die letzten zwölf Stunden. Relativ heißt: zum **Stichtag** des Projekts, sonst zum Zeitpunkt des Laufs. Im Dialog schaltet der Knopf neben dem Datumsfeld auf Texteingabe um. **Date Range** kann sich mit `business_days` auf Montag bis Freitag beschränken.
+
+**Date Offset** setzt ein Datum in zufälligem Abstand zu einer anderen Datums- oder Zeitstempelspalte **desselben Datensatzes** (`base`): Lieferdatum ein bis fünf Tage nach dem Bestelldatum (`min` = `1`, `max` = `5`), mit negativem Abstand auch davor. `unit` ist `days` (Standard), `hours` oder `minutes`. Ein Datensatz ohne Ausgangsdatum bekommt auch kein Datum. Soll das Datum nach einem Datum einer *anderen* Tabelle liegen, holt man jenes zuerst mit **Related Value** in eine (auf Wunsch verborgene) Spalte — so macht es `lieferungen.versanddatum` im Beispiel.
+
+### Kennungen und feste Werte
+
+**Sequence** zählt von `start` (Standard 1) in Schritten von `step` (Standard 1). Mit `pattern` wird die Nummer in einen Text gesetzt; eine Folge von `#` markiert ihre Stellen, aufgefüllt mit Nullen: `K-######` ergibt `K-000001`, `K-000002`, … — eine längere Nummer wird vollständig geschrieben, nie abgeschnitten. Da `{…}` eine Spalte meint, lassen sich beide mischen: `{jahr}-####` nummeriert je Jahr. Mit `restart_by` beginnt die Zählung **je Wert einer anderen Spalte** neu — mit dem Fremdschlüssel zur Bestellung ist das die Position 1, 2, 3 innerhalb jeder Bestellung (Spalte `pos` der Positionen im Beispiel).
+
+**Pattern** erzeugt zufälligen Text fester Form: In der Maske steht `#` für eine Ziffer, `?` für einen Großbuchstaben, `*` für eines von beiden, alles andere bleibt, wie es steht; ein `\` davor schreibt ein Zeichen unverändert (`\#` ist ein `#`). `??-####` ergibt etwa `KX-4821`, `INV-*****` etwa `INV-7Q0ZM`.
+
+**Choice** wählt je Datensatz einen von wenigen festen Werten, durch Kommas getrennt (`neu, bezahlt, versandt`; ein Komma im Wert wird `\,` geschrieben) — auf Wunsch mit einem Gewicht je Wert (`60, 30, 10`), sonst gleich wahrscheinlich. Das ist die Nachschlageliste für die Handvoll Werte, die keine eigene Datei lohnt; mehrere Spalten, die zusammenpassen müssen (ein Land und seine Währung), brauchen eine Nachschlageliste, die für alle dieselbe Zeile zieht.
+
+**Constant** schreibt in jeden Datensatz denselben Wert. Choice und Constant schreiben ihre Werte im Datentyp der Spalte: `42` in einer `integer`-Spalte ist die Zahl, `true` in einer `boolean`-Spalte der Wahrheitswert.
+
+### Listen, Faker und abgeleitete Werte
+
+**Faker** liefert realistische Werte über das Python-Paket faker; Provider (`first_name`, `street_address`, `iban`, …) und Locale (`de_DE`, `fr_FR`, …) stehen als Auswahl bereit. Faker ist mit Abstand der teuerste Generator — siehe [Performance](Performance#kosten-je-generator).
+
+**Lookup List**: Je Datensatz wird **eine Zeile** gezogen — alle Spalten, die aus derselben Liste ziehen, lesen dieselbe Zeile. Zieht ein Kunde `land` = „CH“, liefert `waehrung` aus derselben Zeile „CHF“. Das gilt auch über FK-verbundene Tabellen hinweg, sodass die Bestellung eines Schweizer Kunden ebenfalls „CHF“ bekommt. Details unter [Nachschlagelisten](Funktionale-Dokumentation#nachschlagelisten-lkp).
+
+**Combine** ersetzt `{spaltenname}`-Platzhalter je Datensatz durch den Wert dieser Spalte, z. B. `{vorname}.{nachname}@example.com`. Die referenzierten Spalten werden dadurch garantiert vorher erzeugt.
+
+**Related Value** liest den Wert einer Spalte **genau des Datensatzes, auf den ein Fremdschlüssel zeigt** — den Preis des Produkts in der Bestellposition (`einzelpreis` der Positionen im Beispiel). Gelesen, nicht gezogen, passt er also immer zum Schlüssel daneben; ein Datensatz mit leerem Fremdschlüssel bekommt keinen Wert. `fk` nennt die Fremdschlüssel-Spalte der eigenen Tabelle, `column` bietet dann die Spalten der Tabelle an, auf die sie zeigt. Über mehrere Fremdschlüssel hintereinander geht es mit `ctx.related` in einem eigenen Generator.
+
+**Foreign Key**, der Fremdschlüssel-Generator, wird beim Anhaken der FK-Checkbox automatisch und fest zugewiesen; die Zelle zeigt dann das Ziel (`Fremdschlüssel → shop.core.kunden.kunden_nr`). Die **erste** FK-Spalte einer Tabelle, die auf eine andere Tabelle zeigt, ist die *treibende*: Sie bestimmt zusammen mit der Kardinalität des Projekts die Datensatzanzahl. Weitere FK-Spalten ziehen nur Werte, ohne die Anzahl zu beeinflussen. Zeigt der Fremdschlüssel auf die eigene Tabelle, entsteht eine [Hierarchie](Funktionale-Dokumentation#hierarchien-fremdschlüssel-auf-die-eigene-tabelle); ihre maximale Tiefe steht als `max_depth` bei den Parametern.
 
 ## Parameter aus anderen Spalten (`{spalte}`)
 
@@ -41,13 +85,14 @@ Typische Fälle:
 | Faker | `locale` = `{locale_code}` | jeder Datensatz bekommt Namen in der Sprache seiner Zeile |
 | Faker | `locale` = `de_{land}` | fester Text und Platzhalter gemischt |
 | Random Int | `max` = `{obergrenze}` | jede Zeile würfelt in ihrem eigenen Rahmen |
+| Sequence | `pattern` = `{jahr}-####` | eine Nummernfolge je Jahr |
 | eigener Generator | beliebiger Textparameter | rechnet je Datensatz anders |
 
 Das funktioniert in **jedem freien Textparameter jedes Generators** — eingebaut wie eigen, ohne dass der Generator etwas davon wissen muss. Der Lauf löst die Platzhalter je Datensatz auf, **gruppiert** die Datensätze nach den entstandenen Werten und ruft den Generator einmal je Kombination mit ganz gewöhnlichen Einzelparametern auf; die Ergebnisse werden anschließend wieder an ihre Zeilen verteilt. Eigener Code merkt davon nichts: `ctx.column(…)`, `ctx.related(…)` und `ctx.lookup_value(…)` liefern innerhalb eines Aufrufs genau die Datensätze der Gruppe, bleiben also zeilentreu.
 
 **Was zu beachten ist**
 
-- Referenzierte Spalten werden automatisch **vorher** erzeugt. Zirkuläre Bezüge meldet der Lauf.
+- Referenzierte Spalten werden automatisch **vorher** erzeugt. Zirkuläre Bezüge meldet die Problems-Ansicht, und der Lauf bricht an ihnen ab.
 - Zeigt ein Platzhalter auf eine Spalte, die es nicht (mehr) gibt — oder auf die Spalte selbst —, erscheint das in der **Problems-Ansicht**.
 - Die Datentyp-Prüfung entfällt für so einen Wert: `{obergrenze}` in einem Ganzzahl-Parameter ist keine ungültige Zahl, sondern eine Referenz. Geprüft wird beim Lauf.
 - Ausgenommen sind Parameter, die keinen freien Text aufnehmen: die **Referenztypen** (Tabelle, Nachschlageliste, Spalte) und **Wahrheitswerte**. Bei Auswahllisten und Datumsfeldern schaltet der Knopf neben dem Feld auf freie Texteingabe um.
@@ -61,8 +106,8 @@ Reichen die eingebauten nicht, entsteht über **„Datenschmiede: Neuen Generato
 
 Der Aufbau von oben nach unten:
 
-1. **Markdown-Kopfzelle**: `# Name` plus Beschreibung — der Name ist die Kennung, unter der der Generator im Table Editor als `custom:<name>` erscheint.
-2. **`parameters()`-Zelle**: gibt die Parameterdefinitionen als Literal-Liste von Dicts zurück (`name`, `type`, `description`, optional `choices`, `required`, `placeholder`). Beim Speichern leitet der Serializer daraus die `[[parameters]]`-Blöcke der Datei ab — der Code bleibt verbatim erhalten.
+1. **Markdown-Kopfzelle**: `# Name` plus Beschreibung — der Name ist die Kennung, unter der der Generator im Table Editor als `custom:<name>` erscheint. Wird er hier geändert und das Notebook gespeichert, bietet die Extension an, die Verweise nachzuziehen (siehe [Umbenennen und Verwendungen](Funktionale-Dokumentation#umbenennen-und-verwendungen)).
+2. **`parameters()`-Zelle**: gibt die Parameterdefinitionen als Literal-Liste von Dicts zurück (`name`, `type`, optional `description`, `choices`, `required`). Beim Speichern leitet der Serializer daraus die `[[parameters]]`-Blöcke der Datei ab — der Code bleibt verbatim erhalten.
 3. **Scratch-Zelle**: Testwerte (`params = {…}`, `n = 10`) und freie Experimente; der echte Lauf ignoriert sie.
 4. Die vier **Methoden-Zellen**. Das Ausführen einer Zelle definiert die Methode *und* ruft sie automatisch mit den aktuellen Testwerten auf; das Ergebnis erscheint nativ unter der Zelle.
 
@@ -70,14 +115,14 @@ Der Aufbau von oben nach unten:
 | --- | --- | --- |
 | `generate(params, n, ctx) -> pandas.Series` | ja | erzeugt die Werte |
 | `parse_params(params)` | nein | wandelt die String-Parameter in typisierte Werte |
-| `display_value(params)` | nein | kompakte Zusammenfassung für Grid, Lauf-Protokoll und Vorschau |
+| `display_value(params)` | nein | kompakte einzeilige Zusammenfassung einer Konfiguration — das Notebook zeigt sie beim Ausführen der Zelle; ein Lauf ruft sie nicht auf |
 | `validate(params)` | nein | eigene Prüfungen — Warnungen erscheinen an den konfigurierten Spalten in der Problems-Ansicht |
 
 ![Ausgeführte generate-Zelle mit Ergebnis](images/generator-notebook-generate.png)
 
 ### Parametertypen
 
-Die Spaltentypen (`string`, `integer`, `float`, `decimal`, `boolean`, `date`, `datetime`, `uuid`, `email`, …) plus vier Referenztypen:
+Die Spaltentypen (`string`, `text`, `integer`, `float`, `decimal`, `boolean`, `date`, `datetime`, `time`, `uuid`, `email`, `json`) plus vier Referenztypen:
 
 | Typ | Auswahl im Table Editor | Wirkung |
 | --- | --- | --- |
@@ -90,17 +135,19 @@ Die Spaltentypen (`string`, `integer`, `float`, `decimal`, `boolean`, `date`, `d
 
 | Zugriff | Liefert |
 | --- | --- |
-| `ctx.rng` | numpy-Zufallsgenerator |
+| `ctx.rng` | numpy-Zufallsgenerator — der eigene Zufallsstrom der Spalte |
 | `ctx.pd` / `ctx.np` | pandas / numpy |
-| `ctx.faker(locale)` | Faker-Instanz je Locale |
+| `ctx.faker(locale)` | Faker-Instanz je Locale, aus dem Zufallsstrom der Spalte gestartet |
 | `ctx.column("name")` | Werte einer anderen Spalte derselben Tabelle |
-| `ctx.table("label", "spalte")` | Werte einer Spalte einer anderen Tabelle (zufälliger Zug) |
-| `ctx.related("fk_spalte", "spalte")` | zeilengenauer Join über eine FK-Spalte, auch mehrstufig: `related("bestell_nr.kunden_nr", "land")` |
+| `ctx.table("label", "spalte")` | alle Werte einer Spalte einer anderen, bereits erzeugten Tabelle |
+| `ctx.related("fk_spalte", "spalte")` | zeilengenauer Join über eine FK-Spalte, auch mehrstufig: `related("bestell_nr.kunden_nr", "land")`; ein Datensatz mit leerem Fremdschlüssel bekommt keinen Wert |
 | `ctx.lookup("liste", "spalte")` | rohe Werte einer Nachschlageliste |
 | `ctx.lookup_value("liste", "spalte")` | ein Wert je Datensatz aus der **konsistent gezogenen** Listenzeile |
 | `ctx.log(...)` | schreibt ins Lauf-Protokoll (Ausgabekanal „Datenschmiede“) |
 
 `print()` geht bewusst nicht: Die Standardausgabe gehört dem Ereignisprotokoll zwischen Python und Extension-Host. `print(..., file=sys.stderr)` landet ebenfalls im Ausgabekanal.
+
+Mit einem **Seed** im Projekt wiederholen sich `ctx.rng`, `ctx.faker(…)` sowie `numpy.random` und `random` in jedem Lauf; `uuid.uuid4()` und die Systemzeit nicht. Wer wiederholbare Daten will, zieht deshalb aus `ctx.rng` — siehe [Seed und Stichtag](Funktionale-Dokumentation#seed-und-stichtag).
 
 ### Schnell bleiben
 
@@ -121,7 +168,7 @@ Unter [`samples/generators/`](https://github.com/m-lange/datenschmiede/tree/main
 
 | Datei | Zeigt |
 | --- | --- |
-| `laufende_nummer` | vektorisierte Sequenzen, `parse_params`, `display_value`, eigene `validate`-Prüfung |
+| `laufende_nummer` | vektorisierte Sequenzen, `parse_params`, `display_value`, eigene `validate`-Prüfung — dasselbe, was der eingebaute Generator Sequence kann, als eigener Code |
 | `ean13` | Prüfziffernrechnung über eine Spalte derselben Tabelle (`own_column`) |
 | `iban_de` | gültige Prüfziffern nach ISO 7064, Bankleitzahl zeilenkonsistent über `ctx.lookup_value` |
 | `fremdwert` | zufälliger Zug aus einer anderen Tabelle (`ctx.table`) |

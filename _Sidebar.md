@@ -15,9 +15,14 @@
 - [Konzept](Funktionale-Dokumentation#konzept)
 - [Seitenleiste](Funktionale-Dokumentation#die-seitenleiste)
 - [Tabellen](Funktionale-Dokumentation#tabellen-td)
+- [Hierarchien](Funktionale-Dokumentation#hierarchien-fremdschlüssel-auf-die-eigene-tabelle)
 - [Nachschlagelisten](Funktionale-Dokumentation#nachschlagelisten-lkp)
+- [Tabellen importieren](Funktionale-Dokumentation#tabellen-aus-bestand-importieren)
 - [Testdatenprojekte](Funktionale-Dokumentation#testdatenprojekte-tdproject)
+- [Seed & Stichtag](Funktionale-Dokumentation#seed-und-stichtag)
 - [Generator-Lauf](Funktionale-Dokumentation#generator-lauf)
+- [Umbenennen & Verwendungen](Funktionale-Dokumentation#umbenennen-und-verwendungen)
+- [Kommandozeile](Funktionale-Dokumentation#kommandozeile)
 - [Validierung](Funktionale-Dokumentation#validierung-problems-ansicht)
 - [Befehle](Funktionale-Dokumentation#befehle-und-tastenkürzel)
 
@@ -30,7 +35,9 @@
 **[Ausgabeformate](Ausgabeformate)**
 - [CSV](Ausgabeformate#csv) · [Excel](Ausgabeformate#excel-xlsx)
 - [JSON](Ausgabeformate#json) · [XML](Ausgabeformate#xml)
+- [Kind-Datensätze](Ausgabeformate#kind-datensätze-verschachteln)
 - [Feste Satzlänge](Ausgabeformate#feste-satzlänge)
+- [SQL-Skript](Ausgabeformate#sql-skript) · [Parquet](Ausgabeformate#parquet)
 - [Temporäre Tabelle](Ausgabeformate#temporäre-tabelle)
 - [Dateigeneratoren](Ausgabeformate#eigene-dateigeneratoren-filegen)
 
@@ -52,6 +59,9 @@
 - [Notebooks & Kernel](Technische-Dokumentation#notebooks--python-kernel)
 - [Generator-Lauf](Technische-Dokumentation#generator-lauf-plan--python-läufer)
 - [Diagnostics](Technische-Dokumentation#diagnostics)
+- [Namen & Verweise](Technische-Dokumentation#namen-und-verweise)
+- [Import](Technische-Dokumentation#import)
+- [Kommandozeile](Technische-Dokumentation#kommandozeile)
 - [Build](Technische-Dokumentation#build--entwicklung)
 
 **[Dateiformate](Dateiformate)**

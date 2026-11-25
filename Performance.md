@@ -69,7 +69,7 @@ Alle Zeitangaben gelten für **einen Kern**: Der Läufer ist ein einzelner Pytho
 | Datensätze je Sekunde | 9.509 | 16.328 |
 | Einzelwerte je Sekunde | 285.271 | 489.855 |
 
-Beide Läufe erzeugen dieselben 200 Tabellen und dieselben 2,9 GB Ausgabe (die Datensatzzahl schwankt um 0,04 %, weil Kardinalitätsbereiche wie `1..3` je Lauf neu gewürfelt werden).
+Beide Läufe erzeugen dieselben 200 Tabellen und dieselben 2,9 GB Ausgabe (die Datensatzzahl schwankt um 0,04 %, weil Kardinalitätsbereiche wie `1..3` ohne Seed im Projekt je Lauf neu gewürfelt werden).
 
 Die wichtigste Beobachtung: **99,7 % der Laufzeit steckt in der Erzeugung der Tabellen selbst** — die Einzelzeiten summieren sich auf 774,5 s von 776,6 s. Sortierung, Planauswertung und Protokoll fallen nicht ins Gewicht.
 
@@ -104,7 +104,7 @@ Die Laufzeit hängt an drei Dingen: **wie viele Werte** erzeugt werden (Datensä
 
 ### Kosten je Ausgabeformat
 
-Dieselben 100.000 Datensätze mit 30 Spalten (3 Mio. Werte), einmal in jedem Format. *Nur erzeugen* ist der Dateityp **temporäre Tabelle**, der nichts schreibt — die Differenz dazu ist die reine Schreibzeit.
+Dieselben 100.000 Datensätze mit 30 Spalten (3 Mio. Werte), einmal in jedem der folgenden Formate — SQL-Skript und Parquet sind in dieser Messung nicht enthalten. *Nur erzeugen* ist der Dateityp **temporäre Tabelle**, der nichts schreibt — die Differenz dazu ist die reine Schreibzeit.
 
 | Dateityp | Gesamt | davon Schreiben | µs je Wert | Dateigröße |
 | --- | ---: | ---: | ---: | ---: |
@@ -240,7 +240,7 @@ Praktisch heißt das: Referenzieren Sie Spalten mit **wenigen Ausprägungen** �
 - **Faker sparsam einsetzen.** Er ist der mit Abstand teuerste Generator (rund 11 µs je Wert gegenüber 0,08 µs für eine Zufallszahl). Wo ein realistischer Name nicht wirklich gebraucht wird, sind Nachschlageliste oder `Kombinieren` um Größenordnungen billiger.
 - **Eigene Generatoren vektorisieren.** `ctx.np`/`ctx.pd` über alle `n` Datensätze statt einer Python-Schleife — siehe [Generatoren](Generatoren#schnell-bleiben). Vektorisiert kostet ein eigener Generator 1,3 µs je Wert, als Schleife schnell das Zehnfache.
 - **`duckdb` gezielt einsetzen.** Es senkt den Spitzenspeicher deutlich, kostet aber Zeit, sobald viel auf fertige Tabellen zurückgegriffen wird.
-- **Excel nur für kleine Dateien.** Für Massendaten CSV, JSON, feste Satzlänge oder XML wählen.
+- **Excel nur für kleine Dateien.** Für Massendaten CSV, JSON, feste Satzlänge oder XML wählen (SQL-Skript und Parquet sind hier nicht gemessen).
 - **Zwischenstufen als temporäre Tabelle.** Wertevorräte und Hilfstabellen, die niemand als Datei braucht, sparen die komplette Schreibzeit — bei schlanken Tabellen über die Hälfte.
 - **`{spalte}`-Vorlagen auf Spalten mit wenigen Werten.** Bis etwa hundert Ausprägungen ist der Aufwand vernachlässigbar.
 - **Vor dem großen Lauf die Vorschau nutzen.** 20 Datensätze über denselben Läufer zeigen in Sekunden, ob Format und Werte stimmen — das erspart einen 13-Minuten-Lauf mit falschem Ergebnis.
