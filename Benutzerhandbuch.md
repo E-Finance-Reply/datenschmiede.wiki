@@ -14,16 +14,16 @@ pip install pandas numpy faker openpyxl pyarrow duckdb
 
 Nur `pandas` und `numpy` sind Pflicht. `faker` braucht der Faker-Generator, `openpyxl` der Dateityp Excel, `pyarrow` der Dateityp Parquet, und `duckdb` senkt bei großen Läufen den Speicherbedarf (siehe [Performance](Performance)). Fehlt eine Python-3.10+-Installation, weist die Extension beim Aktivieren einmal pro Sitzung darauf hin. Fehlende Pakete meldet der Lauf später mit **Ein-Klick-Installation**: `pip` startet dann als sichtbare Aufgabe im Terminal, direkt mit dem verknüpften Interpreter — vorab muss also nichts weiter eingerichtet werden.
 
-**Aus einem Release:** Die Extension wird nicht über den Marketplace verteilt, sondern als `.vsix`-Paket. Fertige Pakete liegen unter [Releases](https://github.com/m-lange/datenschmiede/releases): die `.vsix` der gewünschten Version herunterladen und in VS Code über die Befehlspalette → **„Extensions: Install from VSIX…“** auswählen. Auf der Kommandozeile geht dasselbe mit:
+**Aus einem Release:** Die Extension wird nicht über den Marketplace verteilt, sondern als `.vsix`-Paket. Die neueste Version liegt immer unter **[datenschmiede-td.vsix](https://github.com/E-Finance-Reply/datenschmiede/releases/latest/download/datenschmiede-td.vsix)**, ältere Versionen unter [Releases](https://github.com/E-Finance-Reply/datenschmiede/releases). Die Datei in VS Code über die Befehlspalette → **„Extensions: Install from VSIX…“** auswählen. Auf der Kommandozeile geht dasselbe mit:
 
 ```bash
-code --install-extension datenschmiede-td-<version>.vsix
+code --install-extension datenschmiede-td.vsix
 ```
 
 **Aus dem Quellcode:**
 
 ```bash
-git clone https://github.com/m-lange/datenschmiede.git
+git clone https://github.com/E-Finance-Reply/datenschmiede.git
 cd datenschmiede
 npm install
 npm run vsix        # baut datenschmiede-td-<version>.vsix im Projektordner
@@ -33,7 +33,7 @@ Zum Ausprobieren ohne Paket den Ordner in VS Code öffnen und mit **F5** („Ext
 
 ## 2. Schnellstart: die Beispielprojekte
 
-Der Ordner [`samples/`](https://github.com/m-lange/datenschmiede/tree/main/samples) enthält **zwei** Projekte, die zusammen jede Funktion zeigen: **Webshop** für die Beziehungen und **Exportformate** für die Ausgabeformate. Jede Datei erklärt in ihrer Beschreibung selbst, welche Funktion sie demonstriert — die Beispiele sind damit gleichzeitig die Tour durch die Extension.
+Der Ordner [`samples/`](https://github.com/E-Finance-Reply/datenschmiede/tree/main/samples) enthält **zwei** Projekte, die zusammen jede Funktion zeigen: **Webshop** für die Beziehungen und **Exportformate** für die Ausgabeformate. Jede Datei erklärt in ihrer Beschreibung selbst, welche Funktion sie demonstriert — die Beispiele sind damit gleichzeitig die Tour durch die Extension.
 
 ```mermaid
 erDiagram

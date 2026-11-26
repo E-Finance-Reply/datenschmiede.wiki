@@ -46,11 +46,11 @@ pip install pandas numpy faker openpyxl pyarrow duckdb
 
 ## Einstieg
 
-Die Extension wird als `.vsix`-Paket verteilt; fertige Pakete liegen unter [Releases](https://github.com/m-lange/datenschmiede/releases). Wie sie installiert wird, steht im [Benutzerhandbuch](Benutzerhandbuch#1-installation--voraussetzungen).
+Die Extension wird als `.vsix`-Paket verteilt; fertige Pakete liegen unter [Releases](https://github.com/E-Finance-Reply/datenschmiede/releases). Wie sie installiert wird, steht im [Benutzerhandbuch](Benutzerhandbuch#1-installation--voraussetzungen).
 
-Unter [`samples/`](https://github.com/m-lange/datenschmiede/tree/main/samples) liegen **zwei Beispielprojekte**, die zusammen jede Funktion der Extension zeigen — 16 Tabellen, 5 Nachschlagelisten, 7 eigene Generatoren und 2 eigene Dateigeneratoren, jede Datei mit einer ausführlichen Beschreibung, welche Funktion sie demonstriert.
+Unter [`samples/`](https://github.com/E-Finance-Reply/datenschmiede/tree/main/samples) liegen **zwei Beispielprojekte**, die zusammen jede Funktion der Extension zeigen — 16 Tabellen, 5 Nachschlagelisten, 7 eigene Generatoren und 2 eigene Dateigeneratoren, jede Datei mit einer ausführlichen Beschreibung, welche Funktion sie demonstriert.
 
-- **[`webshop.tdproject`](https://github.com/m-lange/datenschmiede/blob/main/samples/webshop.tdproject)** — *die Beziehungen*: sieben Tabellen in zwei Namensräumen, FK-Ketten über drei Ebenen, Kardinalitäten, führende Nachschlageliste, temporäre Tabelle als Wertevorrat, eine **Hierarchie** (Kunden werben Kunden) und Bestellungen als **JSON mit verschachtelten Kind-Datensätzen** (jede Bestellung enthält ihre Positionen und ihre Lieferung). **Seed** und **Stichtag** sind gesetzt, jeder Lauf erzeugt also dieselben Datensätze
-- **[`exporte.tdproject`](https://github.com/m-lange/datenschmiede/blob/main/samples/exporte.tdproject)** — *die Ausgabeformate*: je eine eigenständige Tabelle pro Dateityp — darunter ein SQL-Skript für BigQuery und eine Parquet-Datei —, alle ohne Fremdschlüssel und damit direkt über die Vorschau ausprobierbar
+- **[`webshop.tdproject`](https://github.com/E-Finance-Reply/datenschmiede/blob/main/samples/webshop.tdproject)** — *die Beziehungen*: sieben Tabellen in zwei Namensräumen, FK-Ketten über drei Ebenen, Kardinalitäten, führende Nachschlageliste, temporäre Tabelle als Wertevorrat, eine **Hierarchie** (Kunden werben Kunden) und Bestellungen als **JSON mit verschachtelten Kind-Datensätzen** (jede Bestellung enthält ihre Positionen und ihre Lieferung). **Seed** und **Stichtag** sind gesetzt, jeder Lauf erzeugt also dieselben Datensätze
+- **[`exporte.tdproject`](https://github.com/E-Finance-Reply/datenschmiede/blob/main/samples/exporte.tdproject)** — *die Ausgabeformate*: je eine eigenständige Tabelle pro Dateityp — darunter ein SQL-Skript für BigQuery und eine Parquet-Datei —, alle ohne Fremdschlüssel und damit direkt über die Vorschau ausprobierbar
 
 Einfach den Ordner `samples/` in VS Code öffnen und ein Projekt anklicken. Der Weg von dort steht im [Benutzerhandbuch](Benutzerhandbuch).

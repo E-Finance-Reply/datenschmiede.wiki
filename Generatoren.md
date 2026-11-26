@@ -164,7 +164,7 @@ return ctx.pd.Series([f"{prefix}{ctx.rng.integers(0, 10**6):06d}" for _ in range
 
 ### Beispiele
 
-Unter [`samples/generators/`](https://github.com/m-lange/datenschmiede/tree/main/samples/generators) liegen sieben Generatoren, die zusammen jedes Muster zeigen:
+Unter [`samples/generators/`](https://github.com/E-Finance-Reply/datenschmiede/tree/main/samples/generators) liegen sieben Generatoren, die zusammen jedes Muster zeigen:
 
 | Datei | Zeigt |
 | --- | --- |
