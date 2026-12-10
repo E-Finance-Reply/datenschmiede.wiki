@@ -107,9 +107,10 @@ Reichen die eingebauten nicht, entsteht über **„Datenschmiede: Neuen Generato
 Der Aufbau von oben nach unten:
 
 1. **Markdown-Kopfzelle**: `# Name` plus Beschreibung — der Name ist die Kennung, unter der der Generator im Table Editor als `custom:<name>` erscheint. Wird er hier geändert und das Notebook gespeichert, bietet die Extension an, die Verweise nachzuziehen (siehe [Umbenennen und Verwendungen](Funktionale-Dokumentation#umbenennen-und-verwendungen)).
-2. **`parameters()`-Zelle**: gibt die Parameterdefinitionen als Literal-Liste von Dicts zurück (`name`, `type`, optional `description`, `choices`, `required`). Beim Speichern leitet der Serializer daraus die `[[parameters]]`-Blöcke der Datei ab — der Code bleibt verbatim erhalten.
-3. **Scratch-Zelle**: Testwerte (`params = {…}`, `n = 10`) und freie Experimente; der echte Lauf ignoriert sie.
-4. Die vier **Methoden-Zellen**. Das Ausführen einer Zelle definiert die Methode *und* ruft sie automatisch mit den aktuellen Testwerten auf; das Ergebnis erscheint nativ unter der Zelle.
+2. **Einstellungen**: `display` — der Text, mit dem eine Konfiguration in der Generator-Zelle des Table Editors erscheint, als Vorlage mit `{parameter}`-Platzhaltern (z. B. `display = "{min} … {max}"`; ein leerer Wert erscheint als `?`). Ohne Vorlage steht dort `Name (parameter: wert, …)`.
+3. **`parameters()`-Zelle**: gibt die Parameterdefinitionen als Literal-Liste von Dicts zurück (siehe [Parameterdefinition](#parameterdefinition)). Beim Speichern leitet der Serializer daraus die `[[parameters]]`-Blöcke der Datei ab — der Code bleibt verbatim erhalten.
+4. **Scratch-Zelle**: Testwerte (`params = {…}`, `n = 10`) und freie Experimente; der echte Lauf ignoriert sie.
+5. Die vier **Methoden-Zellen**. Das Ausführen einer Zelle definiert die Methode *und* ruft sie automatisch mit den aktuellen Testwerten auf; das Ergebnis erscheint nativ unter der Zelle.
 
 | Methode | Pflicht | Aufgabe |
 | --- | --- | --- |
@@ -120,9 +121,32 @@ Der Aufbau von oben nach unten:
 
 ![Ausgeführte generate-Zelle mit Ergebnis](images/generator-notebook-generate.png)
 
-### Parametertypen
+### Parameterdefinition
 
-Die Spaltentypen (`string`, `text`, `integer`, `float`, `decimal`, `boolean`, `date`, `datetime`, `time`, `uuid`, `email`, `json`) plus vier Referenztypen:
+Eingebaute Generatoren, eigene Generatoren (`.tdgen`) und [Dateigeneratoren](Ausgabeformate#eigene-dateigeneratoren-filegen) (`.filegen`) beschreiben ihre Parameter auf dieselbe Weise, und der Table Editor baut daraus überall dieselben Eingabefelder und Prüfungen — im Parameter-Dialog einer Spalte wie in der Karte „Dateityp“. Ein Parameter ist ein Dict mit diesen Schlüsseln (in der Datei ein Block `[[parameters]]` mit denselben Namen):
+
+| Schlüssel | Bedeutung |
+| --- | --- |
+| `name` | Name, unter dem der Wert im Code ankommt (Pflicht, eindeutig) |
+| `type` | ein Spaltentyp oder ein Referenztyp (siehe unten). Ohne Angabe `string` |
+| `description` | Erläuterung unter dem Eingabefeld (Markdown) |
+| `choices` | feste Werteliste — aus dem Eingabefeld wird eine Auswahl |
+| `required` | `True` für einen Pflichtparameter |
+| `placeholder` | Beispieltext im leeren Eingabefeld |
+| `at_most` | Name eines anderen Parameters, den dieser nicht übersteigen darf — `min` mit `"at_most": "max"`. Verglichen werden zwei feste Zahlen, Datums- oder Zeitwerte |
+
+```python
+return [
+    {"name": "prefix", "type": "string", "required": True, "placeholder": "K-"},
+    {"name": "stellen", "type": "string", "choices": ["4", "6", "8"]},
+    {"name": "min", "type": "integer", "at_most": "max"},
+    {"name": "max", "type": "integer"},
+]
+```
+
+Ein unbekannter Datentyp, ein doppelter oder fehlender Name und ein `at_most`, das keinen anderen Parameter der Datei nennt, erscheinen in der Problems-Ansicht an der Generator-Datei.
+
+Als `type` gelten die Spaltentypen (`string`, `text`, `integer`, `float`, `decimal`, `boolean`, `date`, `datetime`, `time`, `uuid`, `email`, `json`) plus vier Referenztypen:
 
 | Typ | Auswahl im Table Editor | Wirkung |
 | --- | --- | --- |
@@ -174,7 +198,7 @@ Unter [`samples/generators/`](https://github.com/E-Finance-Reply/datenschmiede/t
 | `fremdwert` | zufälliger Zug aus einer anderen Tabelle (`ctx.table`) |
 | `elternwert` | zeilengenauer Join über eine FK-Kette (`ctx.related`), auch mehrstufig |
 | `positionssumme` | Aggregation im Stil von `SUM(...) GROUP BY` |
-| `wertklasse` | Klassifikation einer eigenen Spalte, mit selbst geschriebener `parameters()`-Zelle |
+| `wertklasse` | Klassifikation einer eigenen Spalte, mit selbst geschriebener `parameters()`-Zelle, Anzeige-Vorlage (`display`), Beispieltexten (`placeholder`) und einer Grenze, die die andere nicht übersteigen darf (`at_most`) |
 
 ### Zusätzliche Pakete
 

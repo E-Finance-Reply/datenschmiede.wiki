@@ -13,7 +13,7 @@ flowchart TB
         index["WorkspaceIndex<br/>1 Watcher-Satz, 1 Cache"]
         diag["WorkspaceDiagnostics<br/>Problems-Ansicht"]
         side["sidebar/<br/>5 Baumansichten"]
-        editors["Table-, Projekt-, Lookup-, Ketten-Editor<br/>(CustomTextEditorProvider)"]
+        editors["Table-, Mengen-, Projekt-, Lookup-Editor<br/>(CustomTextEditorProvider)"]
         notebook["GeneratorNotebook<br/>FileGeneratorNotebook"]
         refs["refs/<br/>Umbenennen, Verwendungen"]
         imp["import/<br/>Quellen, Review"]
@@ -26,7 +26,7 @@ flowchart TB
     end
     cli["cli/ (dist/cli.js)<br/>run, validate"]
     subgraph webviews["Webviews (media/)"]
-        editorJs["table.js, project.js, chain.js +<br/>diagram.js, lookup.js"]
+        editorJs["table.js, project.js +<br/>diagram.js, lookup.js"]
         importJs["import.js"]
     end
     subgraph python["Python (3.10+)"]
@@ -35,7 +35,7 @@ flowchart TB
         kernel["notebook_kernel.py<br/>1 Prozess je Notebook"]
         checks["Prüfskript<br/>Syntax, validate"]
     end
-    files[(".td / .lkp / .tdgen / .filegen /<br/>.tdchain / .tdproject")]
+    files[(".td / .tdset / .lkp / .tdgen /<br/>.filegen / .tdproject")]
 
     ext --> index
     index --> diag
@@ -62,7 +62,7 @@ flowchart TB
 
 Grundsätze:
 
-- **Modell-Schichten sind vscode-frei** (`table/model.ts`, `generator/types.ts`, `generator/base.ts`, `project/diagram.ts`, `project/plan.ts`, `project/chains.ts`, `chain/` (Modell, TOML, Prüfung, Diagramm), `workspace/`, `refs/` außer `commands`/`follow`/`workspace`, `import/` außer Befehl, Review-Panel und dem Start des Profils, …) — einfach testbar und von der Kommandozeile nutzbar. esbuild prüft das für `dist/cli.js`: Dort ist `vscode` nicht als extern markiert, ein Import, der es erreicht, lässt den Build scheitern.
+- **Modell-Schichten sind vscode-frei** (`table/model.ts`, `generator/types.ts`, `generator/base.ts`, `generator/parameters.ts`, `project/diagram.ts`, `project/plan.ts`, `setop/` (Modell, TOML, Prüfung, benötigte Tabellen), `workspace/`, `refs/` außer `commands`/`follow`/`workspace`, `import/` außer Befehl, Review-Panel und dem Start des Profils, …) — einfach testbar und von der Kommandozeile nutzbar. esbuild prüft das für `dist/cli.js`: Dort ist `vscode` nicht als extern markiert, ein Import, der es erreicht, lässt den Build scheitern.
 - **Webviews sind ungebündelt**: `media/*.js` wird direkt geladen, ohne Build-Schritt; gemeinsame Bausteine liegen auf `window.DatenschmiedeCommon` (`common.js`) und in `main.css`. Logik, die aus `src/` gespiegelt wird (Kardinalität, Generator-Anzeige, Platzhalter-Prüfung, geordnete Parameterpaare), ist bewusst doppelt vorhanden und wird beidseitig gepflegt.
 - **Eine Quelle je Zuständigkeit**: Einlesen zentral im `WorkspaceIndex` (bzw. `workspace/source.ts` auf der Kommandozeile), Prüfregeln zentral in `workspace/validate.ts`, der Plan zentral in `project/plan.ts`, der Python-Prozess zentral in `project/runnerProcess.ts`, die Stellen, an denen ein Name steht, zentral in `refs/sites.ts`.
 - **Alles ist UTF-8 ohne BOM**; die Helfer stehen zentral in `src/encoding.ts`.
@@ -79,7 +79,7 @@ src/
 ├── pythonCodeChecks.ts   Python-Prozess der Code-Prüfungen, mit Ergebnis-Cache
 ├── l10n.ts               Übersetzer für Code mit und ohne VS Code
 ├── editorWebview.ts      Gemeinsames der vier Custom Editoren (HTML-Hülle, Parse-Fehler, Zurückschreiben)
-├── diagramExport.ts      SVG eines Diagramms speichern (Projekt- und Ketten-Editor)
+├── diagramExport.ts      SVG eines Diagramms speichern (ER-Diagramm des Projekt-Editors)
 ├── newFile.ts            „Neu …“-Befehle: Ordner bestimmen, Namen erfragen, Gerüst schreiben
 ├── notebookKernel.ts     Notebook-Controller: ein Python-Prozess je Notebook
 ├── notebookCells.ts      Gemeinsames der Notebook-Abbildungen (Methodenrümpfe, Kopfzelle)
@@ -107,16 +107,17 @@ src/
 │   ├── custom.ts         custom:<name> aus .tdgen-Dateien
 │   ├── notebook.ts       Notebook-Serializer und -Controller für .tdgen
 │   ├── notebookCells.ts  Abbildung Datei ↔ Zellen (Rollen, Doku-Zellen)
+│   ├── parameters.ts     die Parameterdefinition in ihren drei Schreibweisen (parameters()-Zelle,
+│   │                     [[parameters]]-Block, GeneratorParameter) samt ihrer Prüfung
 │   ├── pyliteral.ts      Python-Literal-Parser für die parameters()-Zelle
 │   └── model/toml/repository
-├── filegen/              .filegen: model, toml, validation, notebook, notebookCells, repository
-├── chain/                .tdchain: model, toml, validation (Kette gegen die Tabellen des Workspace),
-│                         view (was der Editor angezeigt bekommt), diagram (Modell des Diagramm-Tabs),
-│                         repository, editorProvider, webviewStrings, commands/
+├── filegen/              .filegen: model, toml, validation, notebook, notebookCells, repository,
+│                         generator (ein Dateigenerator als Generator mit Parametern)
+├── setop/                .tdset: model (die Mengenoperation und ihr Ergebnis als Tabelle), toml,
+│                         validation (gegen die Tabellen des Workspace), references (benötigte Tabellen),
+│                         preview, repository, editorProvider (Webview des Table Editors), commands/
 ├── project/              .tdproject: model, toml, validation, editorProvider, webviewStrings,
 │                         diagram (ER-Modell), outputFiles, pickerTree, runResults (letzter Lauf),
-│                         chains (ausgewählte Ketten: Prüfung und Datensatzgruppen für den Plan),
-│                         chainsView (was der Tab „Ketten“ angezeigt bekommt),
 │                         python (ms-python-API), requirementsCheck (Paketprüfung, ohne VS Code),
 │                         requirements (Prüfung und pip-Aufgabe im Editor),
 │                         plan (Plan bauen, ohne VS Code), run (Lauf im Editor),
@@ -131,7 +132,7 @@ src/
 │                         model (Entwurf), review, plan, reviewPanel, webviewStrings, commands/
 └── cli/                  Kommandozeile: main, cli, args, context, python, runCommand,
                           validateCommand, commandLine, strings
-media/                    table.js, project.js, chain.js, diagram.js, lookup.js, import.js, common.js, main.css
+media/                    table.js, project.js, diagram.js, lookup.js, import.js, common.js, main.css
 python/
 ├── generate.py           Lauf & Vorschau (Plan-JSON → Dateien/Ereignisse)
 ├── sql_writer.py         Dateityp SQL: Dialekte, INSERT, CREATE TABLE, Fremdschlüssel
@@ -139,7 +140,8 @@ python/
 ├── notebook_kernel.py    persistenter Kernel je .tdgen/.filegen-Notebook
 └── tests/                pytest: Lauf, Generatoren, Schreiber, SQL, Kind-Datensätze, Seed, Leer-Anteile,
                           Eindeutigkeit, Hierarchie, Bedingungen und zusätzliche Datensätze am Fremdschlüssel,
-                          nachträglich gefüllte Fremdschlüssel, Verknüpfungsketten, Profil, Kernel
+                          nachträglich gefüllte Fremdschlüssel, Mengenoperationen, Parameter der Dateigeneratoren,
+                          Profil, Kernel
 syntaxes/                 TextMate-Grammatiken der Rohtext-Ansicht (gemeinsames TOML, Python eingebettet, .lkp)
 language-configuration/   Kommentare, Klammern und Anführungszeichen der Rohtext-Ansicht
 l10n/ + package.nls*      Lokalisierung (Standard Englisch, Deutsch als Übersetzung)
@@ -149,33 +151,34 @@ Die Tests des Extension-Hosts liegen als `<name>.test.ts` neben dem Code, den si
 
 ## Workspace-Index
 
-`workspaceIndex.ts` ist die einzige Einlese-Instanz des Extension-Hosts für alle `.td`-, `.tdgen`-, `.filegen`-, `.lkp`-, `.tdchain`- und `.tdproject`-Dateien: **ein** FileSystemWatcher-Satz, **ein** gebündeltes (debounced, 400 ms) Änderungs-Event und **ein** gecachter Einlese-Stand — statt dass Diagnostics, Sidebar, Tabellen- und Projekt-Editor jeweils eigene Watcher halten und den Workspace mehrfach einlesen.
+`workspaceIndex.ts` ist die einzige Einlese-Instanz des Extension-Hosts für alle `.td`-, `.tdset`-, `.tdgen`-, `.filegen`-, `.lkp`- und `.tdproject`-Dateien: **ein** FileSystemWatcher-Satz, **ein** gebündeltes (debounced, 400 ms) Änderungs-Event und **ein** gecachter Einlese-Stand — statt dass Diagnostics, Sidebar, Tabellen- und Projekt-Editor jeweils eigene Watcher halten und den Workspace mehrfach einlesen.
 
 - **Invalidierung** durch drei Quellen: Datei-Änderungen auf der Festplatte (Watcher), Eingaben in offenen Editoren (`onDidChangeTextDocument` — gelesen wird immer der aktuelle Buffer-Stand) und das Schließen eines Editors (zurück zum Festplatten-Stand).
-- **`snapshot()`** liefert einen vollständigen, in sich konsistenten Stand (`tables`, `generators`, `fileGenerators`, `lookups`, `chains`, `projects` — je Eintrag Pfad, Rohtext, geparstes Modell bzw. `ParseError` mit Position, dazu die URI). Parallele Aufrufer teilen sich denselben laufenden Einlese-Vorgang.
+- **`snapshot()`** liefert einen vollständigen, in sich konsistenten Stand (`tables`, `sets`, `generators`, `fileGenerators`, `lookups`, `projects` — je Eintrag Pfad, Rohtext, geparstes Modell bzw. `ParseError` mit Position, dazu die URI). Parallele Aufrufer teilen sich denselben laufenden Einlese-Vorgang.
 - Die Einträge sind die Typen aus `workspace/items.ts`, ergänzt um die URI. Dieselben Typen liefert auf der Kommandozeile `workspace/source.ts`, das den Workspace von der Platte liest — Prüfung und Plan sehen also in beiden Fällen dieselben Daten.
 - Eingelesen wird mit **einem** `findFiles`-Durchlauf, parallel gelesen, Ergebnis in stabiler Pfad-Reihenfolge — damit „erster Treffer gewinnt“-Deduplizierungen (doppelte logische Namen) über Snapshots hinweg, in Editoren und Lauf dieselbe Datei wählen.
 - Das Change-Event transportiert die **betroffenen Dateiarten**, sodass Abnehmer gezielt reagieren — Tippen in einer `.td` baut die Projektliste der Sidebar nicht neu.
 
 ## Sidebar
 
-`sidebar/views.ts` registriert fünf `TreeDataProvider` in einem eigenen Aktivitätsleisten-Container: Projekte, Schema, Ketten, Nachschlagelisten, Generatoren. Sie sind reine **Sichten auf den Index**, nie eine zweite Wahrheit.
+`sidebar/views.ts` registriert fünf `TreeDataProvider` in einem eigenen Aktivitätsleisten-Container: Projekte, Schema, Mengenoperationen, Nachschlagelisten, Generatoren. Sie sind reine **Sichten auf den Index**, nie eine zweite Wahrheit.
 
 - Einträge werden **eifrig** gebaut (`prime`), auch für eine zugeklappte oder verborgene Ansicht — alle fünf teilen sich denselben Snapshot, das kostet einen Durchlauf für die ganze Leiste. `getChildren` liefert dann synchron.
 - Beschriftet wird mit dem Namen **aus** der Datei; der Dateiname erscheint nur im Tooltip, unter der als Markdown gerenderten Beschreibung (`MarkdownString`, bewusst nicht `isTrusted`). Eine Datei mit kaputtem TOML hat keinen Namen — sie erscheint mit Warnsymbol und Pfad.
 - Die **Schema-Ansicht** verschachtelt nach den punktgetrennten Segmenten des `schema`-Felds. Ihr Filter läuft gegen den vollen logischen Namen und steht, solange er aktiv ist, als Beschreibung in der Titelzeile; der Kontextschlüssel `datenschmiede.schemaFiltered` tauscht dann den Filter-Knopf gegen „Schema-Filter aufheben“. „Alle aufklappen“ geht über `reveal` (VS Code beachtet `collapsibleState` nur beim ersten Rendern), weshalb diese Ansicht `getParent` implementiert.
 - Datengeneratoren und Dateigeneratoren teilen sich eine Liste — gleiche Benennung, gleicher Einsatzort; das Datei-Icon sagt bereits, welche Art eine Zeile ist.
-- Die Aktionen hängen an `contextValue`-Werten der Einträge (`datenschmiede.project`, `.table`, `.chain`, `.lookup`, `.generator`, `.fileGenerator`, mit `.invalid` für kaputte Dateien) und stehen in `package.json` unter `view/item/context`; leere Ansichten füllt `viewsWelcome`. Befehle, die aus Seitenleiste, Explorer und Befehlspalette kommen können, wandeln ihr Argument über `toUri` (`sidebar/commands.ts`) in eine Datei-URI.
+- Die Aktionen hängen an `contextValue`-Werten der Einträge (`datenschmiede.project`, `.table`, `.set`, `.lookup`, `.generator`, `.fileGenerator`, mit `.invalid` für kaputte Dateien) und stehen in `package.json` unter `view/item/context`; leere Ansichten füllt `viewsWelcome`. Befehle, die aus Seitenleiste, Explorer und Befehlspalette kommen können, wandeln ihr Argument über `toUri` (`sidebar/commands.ts`) in eine Datei-URI.
 
 ## Custom Editoren (Webviews)
 
-`table/editorProvider.ts`, `project/editorProvider.ts`, `lookup/editorProvider.ts` und `chain/editorProvider.ts` registrieren je einen `CustomTextEditorProvider` (Viewtypes `datenschmiede.tableEditor`, `.projectEditor`, `.lookupEditor`, `.chainEditor`). Gemeinsame Mechanik (`editorWebview.ts`):
+`table/editorProvider.ts`, `setop/editorProvider.ts`, `project/editorProvider.ts` und `lookup/editorProvider.ts` registrieren je einen `CustomTextEditorProvider` (Viewtypes `datenschmiede.tableEditor`, `.setEditor`, `.projectEditor`, `.lookupEditor`). Gemeinsame Mechanik (`editorWebview.ts`):
 
 - Die Webview lädt ungebündeltes JS aus `media/` (mit Nonce/CSP) und erhält ihre **lokalisierten Beschriftungen** als String-Objekt aus `webviewStrings.ts` — die Webview selbst enthält keine l10n-Logik.
 - **Dokument → Webview**: Bei `ready` und bei jeder Dokumentänderung parst der Provider den Text und postet das Modell; kaputtes TOML/CSV ergibt eine Fehleranzeige im Editor plus exakte Position in der Problems-Ansicht.
 - **Webview → Dokument**: Editieren postet `{ type: 'edit', … }` mit dem vollständigen Modell; der Provider serialisiert es in das feste Datei-Layout und ersetzt den Dokumenttext per `WorkspaceEdit` — dadurch funktionieren Undo/Redo, Dirty-Flag und „Reopen With Text Editor“ nativ.
-- **Umbenennungen**: Table-, Lookup- und Ketten-Editor vergleichen den Stand vor und nach einer Änderung (`refs/detect.ts`); unterscheidet sich nur ein Name, bietet `refs/follow.ts` an, die Verweise nachzuziehen (siehe [Namen und Verweise](#namen-und-verweise)).
-- **Abgeleitetes kommt fertig vom Host**: Was der Ketten-Editor und der Tab „Ketten“ des Projekt-Editors über das Modell hinaus zeigen — wählbare Tabellen mit ihren Spalten und Fremdschlüsseln, die Ketten des Workspace, die Probleme im Wortlaut —, rechnen `chain/view.ts` bzw. `project/chainsView.ts` aus den Regeln in `chain/validation.ts` und `project/chains.ts`; die Webviews halten davon keine Kopie. Hakt man im Projekt eine Kette an, schickt die Webview nur die Auswahl, und der Host ergänzt in derselben Änderung die Tabellen der Kette samt allem, was sie über Fremdschlüssel und Generatoren brauchen.
+- **Umbenennungen**: Table- und Lookup-Editor vergleichen den Stand vor und nach einer Änderung (`refs/detect.ts`); unterscheidet sich nur ein Name, bietet `refs/follow.ts` an, die Verweise nachzuziehen (siehe [Namen und Verweise](#namen-und-verweise)).
+- **Der Editor einer Mengenoperation ist der Table Editor in einem zweiten Modus**: `setop/editorProvider.ts` lädt dieselbe Webview (`media/table.js`, mit `mode: 'set'` in der ersten Nachricht) und reicht ihr die Mengenoperation als `SetForm` — ihr Ergebnis als Tabelle (`setAsTable` in `setop/model.ts`: die Ergebnisspalten mit dem Datentyp, den die erste Tabelle liefert, und die Ausgabe-Einstellungen), daneben die Operanden. Übersicht, Struktur-Tabs und Vorschau sind dadurch dieselben wie bei einer Tabelle, und was die Ausgabe einer Tabelle prüft oder in den Plan schreibt, arbeitet unverändert auf einer Mengenoperation; nur der Spalten-Tab weicht dem Tab „Mengenoperation“. Die wählbaren Tabellen mit den Datentypen ihrer Spalten kommen fertig vom Host (`toSetSourceTables` in `workspace/items.ts`).
+- **Mengenoperationen im Projekt**: Der Auswahlbaum des Tabs „Tabellen“ (`project/pickerTree.ts`) führt sie als Zeilen neben den Tabellen. Hakt man eine an, schickt die Webview nur die Auswahl; der Host trägt sie unter `[[sets]]` ein und ergänzt in derselben Änderung die Tabellen, die sie liest, samt allem, was diese über Fremdschlüssel und Generatoren brauchen (`addSetEdges` in `setop/references.ts` erweitert dafür die Kanten der benötigten Tabellen).
 - Workspace-Auswahllisten (referenzierbare Tabellen, Listen, Generatoren, Dateigeneratoren) kommen aus dem **WorkspaceIndex** (aufbereitet über `workspace/items.ts`) und werden bei dessen Change-Event nachgeschoben.
 - Der Table Editor persistiert Grid-Spaltenbreiten geräteweit über `globalState` (`datenschmiede.columnWidths`).
 - Die **Datei-Vorschau** (`table/commands/previewFile.ts`) öffnet ihr Ergebnis als virtuelles Dokument eines eigenen URI-Schemas (`table/previewDocument.ts`): schreibgeschützt und nie „geändert“, sodass beim Schließen keine Speichern-Frage kommt.
@@ -188,17 +191,20 @@ Das **Import-Review** ist kein Custom Editor, sondern ein `WebviewPanel` (`impor
 
 Gezeichnet wird in `media/diagram.js`: SVG mit vollautomatischem Layout nach Sugiyama — Longest-Path-Layering (referenzierte Tabellen links), Barycenter-Durchläufe gegen Kreuzungen, vertikale Relaxation. Die Kästen sind rein lesend, die **Ansicht** lässt sich verschieben und zwischen 10 % und 300 % zoomen; ein Verweis auf die eigene Tabelle wird als Schleife gezeichnet. Alle Farben kommen aus VS-Code-Theme-Variablen, damit helle, dunkle und kontrastreiche Themes funktionieren; die Schlüssel-Symbole sind eigene Pfade statt Zeichen der Codicon-Schrift. Standardmäßig zeigen die Kästen nur Schlüsselspalten (jede PK, jede FK und jede von einer Kante referenzierte Zielspalte), „Alle Spalten“ zeigt alle (ab 30 weiteren fasst „+n weitere“ den Rest zusammen). Der SVG-Export schreibt die Farben des Moments fest in die Datei, sodass sie auch außerhalb von VS Code aussieht wie im Editor; gespeichert wird sie über `diagramExport.ts`, das prüft, ob der Text aus der Webview wirklich dieses SVG-Dokument ist.
 
-Der **Diagramm-Tab des Ketten-Editors** nutzt denselben Zeichner: `chain/diagram.ts` baut aus einer Kette dasselbe Diagramm-Modell, nur dass ein Kasten dort ein **Schritt** ist und keine Tabelle — dieselbe Tabelle kann zweimal dastehen, weshalb jeder Kasten eine eigene Kennung trägt, die die Kanten nennen. Statt der Datensatzanzahl steht im Kasten „Schritt n“, die Spalten der Bedingungen erscheinen mit der Bedingung als Notiz, und die Kästen stehen in der Reihenfolge der Schritte statt in der, die das Layout wählen würde. Im ER-Diagramm eines Projekts wird ein nachträglich gefüllter Fremdschlüssel gestrichelt gezeichnet.
+Ein nachträglich gefüllter Fremdschlüssel wird gestrichelt gezeichnet. Mengenoperationen erscheinen im Diagramm nicht: Es zeigt die Tabellen und ihre Fremdschlüssel.
 
 ## Generator-System
 
-`generator/base.ts` definiert die deklarative Basisklasse: Ein `GeneratorSpec` (id, Name, Beschreibung, Parameterliste, optionale Anzeige-Vorlage, geordnete Parameterpaare) reicht; `GeneratorBase` leitet daraus Parameter-Parsing (`parseParams`/`encodeParams` für das `.td`-TOML), Anzeige-Text (`displayString`), Validierung (`validate` → Problems-Ansicht) und die benötigten Referenzen (`requiredRefs` → Generier-Reihenfolge und Tabellen-Mitnahme im Projekt) generisch ab.
+`generator/base.ts` definiert die deklarative Basisklasse: Ein `GeneratorSpec` (id, Name, Beschreibung, Parameterliste, optionale Anzeige-Vorlage) reicht; `GeneratorBase` leitet daraus Parameter-Parsing (`parseParams`/`encodeParams` für das `.td`-TOML), Anzeige-Text (`displayString`), Validierung (`validate` → Problems-Ansicht) und die benötigten Referenzen (`requiredRefs` → Generier-Reihenfolge und Tabellen-Mitnahme im Projekt) generisch ab.
 
-- **`orderedPairs`** nennt Parameterpaare, deren erster nicht größer als der zweite sein darf (`[['min', 'max']]`) — Zahlen, Datumswerte oder Uhrzeiten. Weil die Regel deklarativ ist, wendet der Table Editor sie an, ohne den Generator zu kennen.
+- **Eine Parameterdefinition für alles, was Parameter hat**: Die Felder von `GeneratorParameter` (`generator/types.ts` — `name`, `type`, `description`, `choices`, `required`, `placeholder`, `atMost`) gelten für eingebaute Generatoren, eigene Generatoren und eigene Dateigeneratoren gleich. `generator/parameters.ts` hält die drei Schreibweisen im Gleichschritt — das Dict der `parameters()`-Zelle, den `[[parameters]]`-Block der Datei und das Objekt, das ein eingebauter Generator direkt deklariert — und prüft die Definition selbst (`checkParameterDefinitions`: fehlender oder doppelter Name, unbekannter Typ, ein `at_most`, das keinen anderen Parameter der Liste nennt).
+- **`orderedPairs`** sind die Parameterpaare, deren erster nicht größer als der zweite sein darf (`[['min', 'max']]`) — Zahlen, Datumswerte oder Uhrzeiten; abgelesen am `atMost` der Parameter (`orderedPairsOf`). Weil die Regel deklarativ ist, wendet der Table Editor sie an, ohne den Generator zu kennen.
 - **`referenceSlots`** ist der eine Durchlauf über alle Stellen einer Konfiguration, die etwas anderes nennen (Tabelle, Liste, Spalte, eigene Spalte, `{spalte}`-Platzhalter). Daraus lesen sowohl `requiredRefs` als auch das Umbenennen (`refs/sites.ts`) — sie können sich also nicht widersprechen.
 - Die eingebauten Generatoren unter `builtins/` (je Datei einer, `index.ts` als Register in der Reihenfolge der Auswahlliste) überschreiben nur Abweichendes. `builtins/defaultByType.ts` ist der Generator „Default by Type“, der den Standard ausdrücklich wählt; die Werte selbst erzeugt `default_by_type` im Läufer. Die Gegenstücke der Generatoren mit eigenen Parametern stehen in `python/generate.py` im Register `BUILTIN_GENERATORS` (`Runner.gen_date_range`, `gen_sequence`, `gen_normal`, …).
 
-**Benutzerdefinierte Generatoren** (`custom.ts`) entstehen aus den `.tdgen`-Dateien des Index: id `custom:<name>`, Parameter aus den `[[parameters]]`-Blöcken. Unbekannte Parameter-Schlüssel im `.td` bleiben beim Parsen erhalten, damit nach dem Umbenennen eines Parameters nichts stillschweigend verloren geht — die Validierung meldet sie stattdessen.
+**Benutzerdefinierte Generatoren** (`custom.ts`) entstehen aus den `.tdgen`-Dateien des Index: id `custom:<name>`, Parameter aus den `[[parameters]]`-Blöcken, Anzeige-Vorlage aus `display`. Unbekannte Parameter-Schlüssel im `.td` bleiben beim Parsen erhalten, damit nach dem Umbenennen eines Parameters nichts stillschweigend verloren geht — die Validierung meldet sie stattdessen.
+
+**Dateigeneratoren** sind dieselbe Art Ding (`filegen/generator.ts`): `FileGenerator` erbt von `GeneratorBase` und bekommt die Parameterliste seiner `.filegen`-Datei. Prüfung der Werte, die eine Tabelle in `[output.params]` setzt, die Tabellen und Listen, die diese Werte nennen (Generier-Reihenfolge, Mitnahme im Projekt, Umbenennen), und das Schreiben in die `.td`-Datei kommen dadurch aus der Basisklasse. Seine id beginnt mit `filegen:`, damit sie nie auf das `custom:<name>` eines gleichnamigen Spaltengenerators trifft, und seine Werte gelten für die ganze Datei (`scope: 'file'`) — ein `{…}` darin ist Text, kein Verweis auf eine Spalte. Im Läufer kommen die Werte als `ctx.params` an, mit einem leeren Text für jeden deklarierten Parameter ohne Wert.
 
 Parametertypen sind die Spaltentypen plus `lookup`, `table`, `column` (bezieht seine Auswahl aus dem vorangehenden `table`-/`lookup`-Parameter oder, nach einem `own_column`-Parameter, der eine Fremdschlüssel-Spalte nennt, aus der Tabelle, auf die dieser zeigt) und `own_column` (Spalte der eigenen Tabelle; erzwingt Generier-Reihenfolge *vor* der konfigurierten Spalte).
 
@@ -217,7 +223,7 @@ Im Läufer (`Runner.generate_column`) wird eine Spalte mit solchen Parametern **
 
 `.tdgen` öffnet als Notebook-Typ `datenschmiede-generator`, `.filegen` als `datenschmiede-filegen`:
 
-- Der **Serializer** bildet die TOML-Datei über `notebookCells.ts` auf Zellen ab (Markdown-Kopf, `parameters()`, Scratch, Methoden-Zellen; vor jeder Code-Zelle eine kleine Doku-Markdown-Zelle). Jede Zelle trägt ihre Rolle in den Metadaten (`datenschmiedeRole`); beim Speichern wird daraus wieder die Datei — Zell-Code verbatim, `[[parameters]]` aus dem Rückgabewert der `parameters()`-Zelle (geparst über `pyliteral.ts`). Was beide Notebook-Typen gleich machen, steht in `src/notebookCells.ts`.
+- Der **Serializer** bildet die TOML-Datei über `notebookCells.ts` auf Zellen ab (Markdown-Kopf, Einstellungen, `parameters()`, Scratch, Methoden-Zellen; vor jeder Code-Zelle eine kleine Doku-Markdown-Zelle). Jede Zelle trägt ihre Rolle in den Metadaten (`datenschmiedeRole`); beim Speichern wird daraus wieder die Datei — Zell-Code verbatim, `[[parameters]]` aus dem Rückgabewert der `parameters()`-Zelle (geparst über `pyliteral.ts`, für beide Notebook-Typen in `generator/parameters.ts`). Was beide Notebook-Typen gleich machen, steht in `src/notebookCells.ts`.
 - Der **Controller** (`NotebookKernelController` in `src/notebookKernel.ts`, je Notebook-Typ einer) startet **einen persistenten Python-Prozess je Notebook** (`python/notebook_kernel.py`, aufgelöst über die aktive Interpreter-Auswahl der Python-Extension). Protokoll: JSON-Zeilen auf stdin/stdout —
 
 ```
@@ -227,7 +233,7 @@ Im Läufer (`Runner.generate_column`) wird eine Spalte mit solchen Parametern **
 ← {"id": 1, "ok": false, "error": "...", "ename": "...", "traceback": "..."}
 ```
 
-- Alle Zellen laufen in **einem gemeinsamen Namespace** (volles Python wie in Jupyter). Nach dem Ausführen einer Methoden-Zelle ruft der Kernel die Methode automatisch mit den aktuellen Testwerten (`params`/`n` bzw. `df`) auf und zeigt das Ergebnis als Zell-Ausgabe; die `write`-Zelle eines Dateigenerators rendert dabei wie ein Lauf, mit den Standardeinstellungen einer Tabelle. Beim `init` bekommt der Kernel die Nachschlagelisten des Workspace, damit `ctx.lookup`/`ctx.lookup_value` auch im Notebook funktionieren. Outputs sind transient.
+- Alle Zellen laufen in **einem gemeinsamen Namespace** (volles Python wie in Jupyter). Nach dem Ausführen einer Methoden-Zelle ruft der Kernel die Methode automatisch mit den aktuellen Testwerten (`params`/`n` bzw. `df`/`params`) auf und zeigt das Ergebnis als Zell-Ausgabe; die `write`-Zelle eines Dateigenerators rendert dabei wie ein Lauf, mit den Standardeinstellungen einer Tabelle. Beim `init` bekommt der Kernel die Nachschlagelisten des Workspace, damit `ctx.lookup`/`ctx.lookup_value` auch im Notebook funktionieren. Outputs sind transient.
 - Bekommt ein Generator in seiner Kopfzelle einen neuen Namen und wird gespeichert, bietet `refs/follow.ts` an, die `custom:<name>`-Verweise nachzuziehen.
 
 ## Generator-Lauf (Plan + Python-Läufer)
@@ -245,7 +251,7 @@ sequenceDiagram
     U->>R: „Testdaten generieren“
     R->>R: Projekt parsen, Interpreter auflösen (ms-python-API)
     R->>R: requirements.txt gegen den Interpreter prüfen (requirementsCheck.ts)
-    R->>R: Plan bauen (plan.ts) — Tabellen + Lookups + tdgen-/filegen-Code + Ausgabe-Konfig + Seed/Stichtag
+    R->>R: Plan bauen (plan.ts) — Tabellen + Mengenoperationen + Lookups + tdgen-/filegen-Code + Ausgabe-Konfig + Seed/Stichtag
     R->>PR: writePlanFile(plan) → globalStorage/plan-<ts>.json
     PR->>RP: runRunnerProcess
     RP->>PY: spawn(pythonPath, generate.py, planFile, tempDir, cwd=Projektordner)
@@ -260,6 +266,7 @@ sequenceDiagram
         RP-->>PR: Ereignis
         PR-->>U: Fortschritts-Notification aktualisieren
     end
+    PY->>PY: Mengenoperationen berechnen und schreiben
     PY->>PY: Ladeskripte für SQL schreiben
     PY-->>RP: {"event":"done"} | {"event":"error", …}
     PR->>PR: Plan-Datei löschen
@@ -268,7 +275,7 @@ sequenceDiagram
 
 Details:
 
-- **Plan** (`project/plan.ts`, ohne VS Code): JSON mit allen ausgewählten Tabellen (Spalten mit `unique` und `null_percent`, Generator-Konfigurationen in snake_case, Ausgabe-Konfiguration samt Zielstruktur, `records` als Zahl oder `{min, max}` + treibender FK, `driving_lookup`; an Fremdschlüssel-Spalten `fk_conditions`, `fk_additional_records` und `fk_deferred`; je Tabelle `additional_records`, die Gruppen von Datensätzen, die sie über ihre eigene Anzahl hinaus bekommt), den Nachschlagelisten-Daten, dem Code der benötigten `.tdgen`/`.filegen`-Generatoren sowie `seed` und `reference_date`, sofern das Projekt sie setzt. Der Editor schreibt ihn nach `globalStorage` (nicht in den Workspace), die Kommandozeile in den temporären Ordner des Systems; nach dem Lauf wird er gelöscht.
+- **Plan** (`project/plan.ts`, ohne VS Code): JSON mit allen ausgewählten Tabellen (Spalten mit `unique` und `null_percent`, Generator-Konfigurationen in snake_case, Ausgabe-Konfiguration samt Zielstruktur und den `params` eines eigenen Dateigenerators, `records` als Zahl oder `{min, max}` + treibender FK, `driving_lookup`; an Fremdschlüssel-Spalten `fk_conditions`, `fk_additional_records` und `fk_deferred`; je Tabelle `additional_records`, die Gruppen von Datensätzen, die sie über ihre eigene Anzahl hinaus bekommt), den ausgewählten Mengenoperationen (`sets`), den Nachschlagelisten-Daten, dem Code der benötigten `.tdgen`/`.filegen`-Generatoren sowie `seed` und `reference_date`, sofern das Projekt sie setzt. Der Editor schreibt ihn nach `globalStorage` (nicht in den Workspace), die Kommandozeile in den temporären Ordner des Systems; nach dem Lauf wird er gelöscht.
 - **Prozess** (`project/runnerProcess.ts`, ohne VS Code): startet ein Skript aus `python/` mit der Plan-Datei, liest stdout als JSON-Zeilen und legt einen eigenen temporären Ordner für die DuckDB-Datei an, den es in jedem Fall wieder entfernt — auch wenn der Prozess abgebrochen wird. `planRunner.ts` setzt darauf Benachrichtigungen und Ausgabekanal des Editors, `src/cli` die Ausgabe im Terminal; das Profil des Imports (`import/profile/run.ts`) nutzt denselben Weg für `profile_data.py`.
 - **Ereignis-Protokoll** (JSON-Zeilen auf stdout): `start` (mit `seed`, `seed_fixed`, `reference_date`) / `table_start` / `column_done` / `table_done` / `table_written` / `done` / `error` / `log` / `preview`. `log`-Events (aus `ctx.log`) und stderr landen im Ausgabekanal; rohe `print()`-Zeilen werden verworfen, weil stdout dem Protokoll gehört. `error` mit `code: "missing-packages"` löst die Notification mit Ein-Klick-Installation aus.
 - **Zufall**: `Runner.stream(kind, *names)` leitet jeden Zufallsstrom aus dem Seed und der Identität seines Verwenders ab (Tabelle, Spalte, Nachschlage-Ziehung, Leer-Anteil, Neuziehen für Eindeutigkeit; Namen über CRC32, weil Pythons `hash()` je Prozess anders würfelt). Ohne Seed im Plan zieht der Läufer einen und meldet ihn mit dem `start`-Ereignis. Der Stichtag (`Runner.reference`) ist das „Heute“ der Datumsgeneratoren; Datei- und Ordnernamen nutzen den echten Laufzeitpunkt.
@@ -276,11 +283,11 @@ Details:
 - **Hierarchien**: `Runner.self_reference` zieht für jeden Datensatz einen früheren als Elternsatz; der Leer-Anteil bestimmt die Wurzeln, `limit_depth` die maximale Tiefe.
 - **Bedingungen und zusätzliche Datensätze**: `fk_condition_mask` bestimmt, auf welche Datensätze der referenzierten Tabelle ein Fremdschlüssel zeigen darf. Die Gruppen aus `additional_records` hängt `plan_additional` hinter die eigenen Datensätze der Tabelle; `meet_conditions` macht nach jeder erzeugten Spalte deren Werte in diesen Datensätzen passend (setzen, neu ziehen, passende Listenzeile), und `check_additional` prüft am Ende, dass jeder von ihnen jede Bedingung erfüllt — sonst bricht der Lauf ab.
 - **Nachträglich gefüllte Fremdschlüssel**: `late_columns` nennt die Spalten einer Tabelle, die erst entstehen, wenn die Tabelle existiert, auf die sie zeigen — den markierten Fremdschlüssel und alles, was aus ihm liest. Für die Reihenfolge der Tabellen zählt er nicht; die Datei der Tabelle wird geschrieben, sobald auch diese Spalten gefüllt sind.
-- **Verknüpfungsketten**: Der Plan kennt keine Ketten, nur Datensatzgruppen. `project/chains.ts` (`buildChainGroups`) macht aus jedem Schritt einer ausgewählten Kette eine Gruppe in `additional_records` seiner Tabelle — mit `count`, den Bedingungen, einer Kennung und `links`, den Fremdschlüssel-Spalten, die Datensatz für Datensatz auf die Gruppe eines Nachbarschritts zeigen. Läuft eine Verknüpfung über den treibenden Fremdschlüssel der Tabelle, trägt die Gruppe `claim`: Ihre Datensätze werden dann nicht angehängt, sondern sind welche der Kind-Datensätze, die der Elternsatz ohnehin bekommt (`claimed_parents`). `linked_keys` setzt die Schlüssel der Verknüpfungen, `check_links` prüft sie am Ende.
+- **Mengenoperationen**: `toPlanSet` macht aus jeder ausgewählten Mengenoperation einen Eintrag in `plan.sets` (`PlanSet`) — die Ergebnisspalten mit dem Datentyp der ersten Tabelle, je Operand Tabelle, Operation und Quellspalten, und dieselbe Ausgabe-Konfiguration wie bei einer Tabelle. Der Läufer berechnet sie nach der letzten Tabelle, in der Reihenfolge des Plans: `set_tables` hält die Tabellen, die sie lesen, bis dahin im Zwischenspeicher, `operand_frame` liest die Quellspalten einer Tabelle unter den Namen der Ergebnisspalten, `combine_set` verknüpft von der ersten zur letzten, und `write_output` schreibt das Ergebnis wie eine Tabelle. Zwei Datensätze sind gleich, wenn sie in jeder Spalte übereinstimmen (`set_key_part`: fehlende Werte gelten wie in SQL als gleich); die Reihenfolge ist die des bisherigen Ergebnisses, bei einer Vereinigung gefolgt von dem, was die Tabelle hinzufügt. Gemeldet wird mit `table_start`/`table_done` und `kind: "set"`, hinter den Tabellen gezählt.
 - **Kind-Datensätze**: `Runner.embedded_tables` ermittelt, welche Tabellen eine Datei verschachtelt; solange eine davon fehlt, bleibt die Datei zurückgestellt (`table_done` mit `deferred`), danach folgt `table_written`. `attach_children` hängt die Kind-Datensätze beim Rendern an.
 - **SQL**: `sql_writer.py` hält je Dialekt einen Datensatz mit Quoting, Literalen, Typnamen, Blockgrößen und Einbindungsbefehl; `write_load_scripts` schreibt am Ende je Dialekt ein `load_order.sql` mit Reihenfolge und Fremdschlüsseln.
 - **Abbruch** über das CancellationToken der Fortschritts-Notification bzw. <kbd>Strg</kbd>+<kbd>C</kbd> auf der Kommandozeile. Ein zweiter Lauf desselben Projekts wird abgewiesen, solange der erste läuft.
-- **Vorschau** (`table/preview.ts`) nutzt denselben Läufer mit einem Mini-Plan (20 Datensätze, Ziel-Tabelle + rekursiv referenzierte Tabellen) und der aktiven Python-Umgebung — ganz ohne Projekt. Die Werte-Vorschau bekommt ein `preview`-Ereignis, die Datei-Vorschau lässt die Datei rendern und öffnet sie als schreibgeschütztes virtuelles Dokument.
+- **Vorschau** (`table/preview.ts`) nutzt denselben Läufer mit einem Mini-Plan (20 Datensätze, Ziel-Tabelle + rekursiv referenzierte Tabellen) und der aktiven Python-Umgebung — ganz ohne Projekt. Die Werte-Vorschau bekommt ein `preview`-Ereignis, die Datei-Vorschau lässt die Datei rendern und öffnet sie als schreibgeschütztes virtuelles Dokument. Weil jede Tabelle dabei dieselbe Handvoll Datensätze bekäme, findet ein eindeutiger Fremdschlüssel nicht immer genug eigene Ziele: `Runner.preview_records` gibt einer solchen Tabelle so viele Datensätze, wie er bedienen kann, und meldet die Zahl im Protokoll. Die Vorschau einer Mengenoperation (`setop/preview.ts`) baut denselben Mini-Plan aus den Tabellen, die sie liest, und lässt nur diese eine Mengenoperation berechnen.
 
 ### Zwischenspeicher (`TableStore`)
 
@@ -293,7 +300,7 @@ Zusätzlich arbeitet der Lauf **kettenweise in die Tiefe**: eine FK-Kette wird f
 
 ## Diagnostics
 
-Die Prüfregeln stehen ohne VS Code in `workspace/validate.ts`: Es prüft alle sechs Dateiarten eines Workspace — TOML-/CSV-Struktur (mit Position aus `ParseError`), Tabellen-Validierung inklusive Zyklen (`findTableCycle`/`findColumnCycle`), Projekt-Validierung, Verknüpfungsketten (die Kette für sich über `chain/validation.ts`, an der Zeile ihres Schritts; die Auswahl eines Projekts über `project/chains.ts`, an der Zeile des `[[chains]]`-Eintrags), Lookup-Gewichte, Generator-Parameter, Knoten der JSON-/XML-Zielstruktur samt Kind-Datensätzen, `.tdgen`- und `.filegen`-Dateien und doppelt vergebene Namen von Tabellen, Generatoren, Dateigeneratoren, Nachschlagelisten und Verknüpfungsketten — und liefert Befunde mit Position (`workspace/findings.ts`). Die Texte kommen aus `diagnosticMessages.ts`.
+Die Prüfregeln stehen ohne VS Code in `workspace/validate.ts`: Es prüft alle sechs Dateiarten eines Workspace — TOML-/CSV-Struktur (mit Position aus `ParseError`), Tabellen-Validierung inklusive Zyklen (`findTableCycle`/`findColumnCycle`), Projekt-Validierung, Mengenoperationen (die Datei für sich über `setop/validation.ts`, an der Zeile des betroffenen `[[operands]]`- oder `[[columns]]`-Blocks, ihre Ausgabe mit den Prüfungen einer Tabelle; die Auswahl eines Projekts über `validateProjectSets` in `project/validation.ts`, an der Zeile des `[[sets]]`-Eintrags), Lookup-Gewichte, Generator-Parameter und die Werte für die Parameter eines Dateigenerators, die Parameterdefinitionen selbst, Knoten der JSON-/XML-Zielstruktur samt Kind-Datensätzen, `.tdgen`- und `.filegen`-Dateien und doppelt vergebene Namen von Tabellen und Mengenoperationen (die sich einen Namensraum teilen), Generatoren, Dateigeneratoren und Nachschlagelisten — und liefert Befunde mit Position (`workspace/findings.ts`). Die Texte kommen aus `diagnosticMessages.ts`.
 
 `diagnostics.ts` ist die **einzige** Quelle der Problems-Ansicht (`DiagnosticCollection` „datenschmiede“): Es macht aus diesen Befunden Diagnostics, mit Quelle `Datenschmiede` und dem Regelcode; die Webviews zeigen dieselben Regeln nur zusätzlich am Feld an.
 
@@ -305,11 +312,11 @@ Die Prüfregeln stehen ohne VS Code in `workspace/validate.ts`: Es prüft alle s
 
 `src/refs/` hält alles rund um Namen: Umbenennen, Verwendungen, Löschen.
 
-- **`sites.ts`** ist die eine Liste der Stellen, an denen eine Tabellendefinition etwas anderes nennt — Fremdschlüssel samt Bedingungen, Generator-Parameter (über `referenceSlots`), `{spalte}`-Platzhalter, `{column:…}` in Datei-, Blatt- und Tabellennamen, Zielstruktur samt Kind-Datensätzen, Satzaufbau, führende Liste, `custom:`-Namen. Umbenennen, Verwendungen und die Warnung vor dem Löschen lesen sie alle.
-- **Verknüpfungsketten** sind auf beiden Seiten dabei: Tabellen- und Spaltennamen in den Schritten einer Kettendatei (Tabelle, Verknüpfung, Bedingungen) folgen einer Umbenennung, und der Name einer Kette steht in den Projekten, die sie auswählen. Schritte, die noch in einer Projektdatei stehen, gelten nicht als Verweise.
+- **`sites.ts`** ist die eine Liste der Stellen, an denen eine Tabellendefinition etwas anderes nennt — Fremdschlüssel samt Bedingungen, Generator-Parameter (über `referenceSlots`), `{spalte}`-Platzhalter, `{column:…}` in Datei-, Blatt- und Tabellennamen, Zielstruktur samt Kind-Datensätzen, Satzaufbau, führende Liste, `custom:`-Namen, der Dateigenerator und die Werte für seine Parameter. Umbenennen, Verwendungen und die Warnung vor dem Löschen lesen sie alle.
+- **Mengenoperationen** stehen auf der lesenden Seite: `setReferenceSites` nennt die Tabellen ihrer Operanden (`set_table`), die Spalte, die jede für eine Ergebnisspalte liefert (`set_column`), und alles, was ihre Ausgabe nennt — über dieselbe Liste wie bei einer Tabelle, auf ihrem Ergebnis als Tabelle. Sie folgen also einer umbenannten Tabelle oder Spalte; die Mengenoperation selbst und ihre Ergebnisspalten lassen sich umbenennen wie eine Tabelle und ihre Spalten. Ein Projekt nennt sie über ihren Pfad, nicht über ihren Namen.
 - **`rename.ts`** ändert Dateien über ihre Modelle, nicht über ihren Text: parsen, die Stellen umbenennen, mit dem eigenen Serializer zurückschreiben. Das ist exakt (eine Spalte `id` wird nur in ihrer Tabelle umbenannt), aber nur für Dateien sicher, die der Serializer genau so geschrieben hätte — eine Datei mit handgeschriebenen Teilen wird übersprungen und genannt.
 - **`usages.ts`** unterscheidet *Verweise* (Stellen aus `sites.ts`) von *Nennungen* im Python-Code eines Generators, die angezeigt, aber nie geändert werden.
-- **`detect.ts`** erkennt eine Umbenennung im Editor als die Änderung, bei der sich nur ein Name unterscheidet; **`follow.ts`** bietet danach das Nachziehen an — je nach `datenschmiede.updateReferencesOnRename` —, ebenso für umbenannte Generatoren und Verknüpfungsketten und für `.td`-Dateien, die im Explorer verschoben werden (`onWillRenameFiles`, Pfade in den Projekten).
+- **`detect.ts`** erkennt eine Umbenennung im Editor als die Änderung, bei der sich nur ein Name unterscheidet; **`follow.ts`** bietet danach das Nachziehen an — je nach `datenschmiede.updateReferencesOnRename` —, ebenso für umbenannte Generatoren und für `.td`- und `.tdset`-Dateien, die im Explorer verschoben werden (`onWillRenameFiles`, Pfade in den Projekten).
 - **`commands.ts`** stellt „Umbenennen…“, „Verwendungen anzeigen“ und „Löschen…“ bereit; `workspace.ts` baut den Verweis-Workspace aus dem Index (ungespeicherte Änderungen offener Editoren eingeschlossen) und wendet einen Umbenennungsplan als ein `WorkspaceEdit` an.
 
 ## Import

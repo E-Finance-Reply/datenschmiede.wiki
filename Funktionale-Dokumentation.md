@@ -7,17 +7,17 @@ Datenschmiede erzeugt **synthetische Testdaten** aus sechs Arten von Klartext-Da
 | Datei | Inhalt | Editor |
 | --- | --- | --- |
 | `.td` | eine Tabellendefinition | Table Editor (Webview, 2–3 Tabs) |
+| `.tdset` | eine Mengenoperation | Mengenoperations-Editor (Webview, 2–3 Tabs) |
 | `.lkp` | eine Nachschlageliste | Lookup-Editor (Webview, 2 Tabs) |
 | `.tdgen` | ein Spaltengenerator (Python) | Notebook mit Python-Kernel |
 | `.filegen` | ein Dateigenerator (Python) | Notebook mit Python-Kernel |
-| `.tdchain` | eine Verknüpfungskette | Ketten-Editor (Webview, 2 Tabs) |
-| `.tdproject` | ein Testdatenprojekt | Projekt-Editor (Webview, 4 Tabs) |
+| `.tdproject` | ein Testdatenprojekt | Projekt-Editor (Webview, 3 Tabs) |
 
 Drei Eigenschaften ziehen sich durch alles:
 
-- **Referenzen über logische Namen.** Tabellen werden als `schema.name` referenziert, Nachschlagelisten und Verknüpfungsketten über ihren Namen, Generatoren als `custom:<name>` — nie über Dateipfade. Dateien dürfen umbenannt und verschoben werden; wird dagegen ein *Name* geändert, bietet die Extension an, die Verweise nachzuziehen (siehe [Umbenennen und Verwendungen](#umbenennen-und-verwendungen)), und was sich nicht mehr auflösen lässt — etwa nach dem Löschen einer Datei —, melden alle betroffenen Stellen als Problem.
+- **Referenzen über logische Namen.** Tabellen werden als `schema.name` referenziert, Nachschlagelisten über ihren Namen, Generatoren als `custom:<name>` — nie über Dateipfade. Dateien dürfen umbenannt und verschoben werden; wird dagegen ein *Name* geändert, bietet die Extension an, die Verweise nachzuziehen (siehe [Umbenennen und Verwendungen](#umbenennen-und-verwendungen)), und was sich nicht mehr auflösen lässt — etwa nach dem Löschen einer Datei —, melden alle betroffenen Stellen als Problem.
 - **Klartext, git-freundlich.** Unter der Haube sind alle Dateien TOML bzw. CSV in einem festen Layout. Per Rechtsklick auf den Tab → **„Reopen Editor With…“ → Text Editor** lässt sich jede als Rohtext bearbeiten — mit Syntaxhervorhebung, auch in Diffs und bei Merge-Konflikten: Abschnitte, Schlüssel, Werte und `{platzhalter}` in den TOML-Dateien, der Python-Code der Generatoren als Python.
-- **Markdown überall.** Beschreibungen an Tabellen, Spalten, Listen, Generatoren, Ketten und Projekten werden gerendert angezeigt und per Klick als Rohtext bearbeitet — sie sind die eingebaute Dokumentation des Datenmodells und erscheinen auch in Tooltips und Auswahllisten. Ein Link mit relativem Ziel (`[laender](../../lookups/laender.lkp)`) öffnet die Datei in ihrem Editor; das Ziel wird relativ zur Datei mit der Beschreibung aufgelöst und muss im Workspace liegen.
+- **Markdown überall.** Beschreibungen an Tabellen, Spalten, Mengenoperationen, Listen, Generatoren und Projekten werden gerendert angezeigt und per Klick als Rohtext bearbeitet — sie sind die eingebaute Dokumentation des Datenmodells und erscheinen auch in Tooltips und Auswahllisten. Ein Link mit relativem Ziel (`[laender](../../lookups/laender.lkp)`) öffnet die Datei in ihrem Editor; das Ziel wird relativ zur Datei mit der Beschreibung aufgelöst und muss im Workspace liegen.
 
 ## Die Seitenleiste
 
@@ -29,7 +29,7 @@ Die Extension bringt einen eigenen Eintrag in der **Aktivitätsleiste** mit fün
 | --- | --- |
 | **Projekte** | alle `.tdproject`-Dateien |
 | **Schema** | alle Tabellen, verschachtelt nach den punktgetrennten Segmenten ihres `schema`-Felds |
-| **Ketten** | alle `.tdchain`-Dateien |
+| **Mengenoperationen** | alle `.tdset`-Dateien, unter ihrem Namen `schema.name` |
 | **Nachschlagelisten** | alle `.lkp`-Dateien |
 | **Generatoren** | alle `.tdgen`- und `.filegen`-Dateien, am Symbol unterscheidbar |
 
@@ -42,8 +42,8 @@ Was sich mit einem Eintrag tun lässt:
 | Eintrag | Symbol in der Zeile | Kontextmenü |
 | --- | --- | --- |
 | Projekt | „Testdaten generieren“ | „Testdaten generieren“, „Kommandozeile kopieren“ |
-| Tabelle | „Datei-Vorschau“, „Verwendungen anzeigen“ | „Datei-Vorschau“, „Verwendungen anzeigen“, „Umbenennen…“ |
-| Verknüpfungskette, Nachschlageliste, Generator, Dateigenerator | „Verwendungen anzeigen“ | „Verwendungen anzeigen“, „Umbenennen…“ |
+| Tabelle, Mengenoperation | „Datei-Vorschau“, „Verwendungen anzeigen“ | „Datei-Vorschau“, „Verwendungen anzeigen“, „Umbenennen…“ |
+| Nachschlageliste, Generator, Dateigenerator | „Verwendungen anzeigen“ | „Verwendungen anzeigen“, „Umbenennen…“ |
 
 Das Kontextmenü jeder Datei — auch einer mit kaputtem TOML — bietet zusätzlich **„Als Text öffnen“** (die Datei statt des Editors), **„Im Explorer anzeigen“** und **„Löschen…“**, das sie in den Papierkorb verschiebt und vorher sagt, was sie noch verwendet.
 
@@ -123,7 +123,7 @@ Ein Fremdschlüssel zeigt normalerweise auf *irgendeinen* Datensatz der referenz
 
 - Der Wert ist eine **Konstante** und wird so gelesen, wie die verglichene Spalte ihre Werte hält: als Zahl, als Wahrheitswert (`true`/`false`, `ja`/`nein`, `1`/`0`), als Datum oder Zeitpunkt — auch relativ zum Stichtag wie `today-90d` — oder als Uhrzeit, sonst als Text (Groß- und Kleinschreibung zählen). Passt er nicht zur Spalte (`abc` für eine Zahl), bricht der Lauf mit einer Meldung ab, die Spalte und Bedingung nennt.
 - Ein Datensatz **ohne Wert** in der verglichenen Spalte erfüllt keinen Vergleich außer `!=`.
-- Bestimmt der Fremdschlüssel die **Datensatzanzahl** der Tabelle, bekommen auch nur die passenden Elternsätze Kind-Datensätze: Die Kardinalität im Projekt gilt je *passendem* Datensatz. Die Übersicht „Generierte Dateien“ schätzt die Anzahl dann als Spanne ab `0` (bzw. ab dem, was zusätzliche Datensätze und Verknüpfungsketten sicher ergeben) — wie viele Datensätze passen, weiß erst der Lauf.
+- Bestimmt der Fremdschlüssel die **Datensatzanzahl** der Tabelle, bekommen auch nur die passenden Elternsätze Kind-Datensätze: Die Kardinalität im Projekt gilt je *passendem* Datensatz. Die Übersicht „Generierte Dateien“ schätzt die Anzahl dann als Spanne ab `0` (bzw. ab dem, was zusätzliche Datensätze sicher ergeben) — wie viele Datensätze passen, weiß erst der Lauf.
 - Ein **eindeutiger** Fremdschlüssel verteilt sich auf die passenden Datensätze; reichen sie nicht für alle Datensätze, bricht der Lauf mit einer Meldung ab. Ein **Leer-Anteil** wirkt wie sonst obendrauf.
 - Erfüllt **kein** Datensatz die Bedingungen, bleibt die Spalte leer (bzw. die Tabelle ohne Datensätze), und das Protokoll des Laufs sagt es.
 - Verglichen wird mit den Spalten der referenzierten Tabelle, auch mit verborgenen. Fehlt eine davon, etwa nach einer Umbenennung von Hand, meldet es die Problems-Ansicht; eine Umbenennung über die Extension zieht die Bedingung mit (siehe [Umbenennen und Verwendungen](#umbenennen-und-verwendungen)).
@@ -166,7 +166,7 @@ Zwei Tabellen können **aufeinander** zeigen — ein Konto hat einen Inhaber (`k
 - Ohne den Haken meldet die Problems-Ansicht den Kreis als **zyklische Referenz** und nennt die beteiligten Tabellen; an einem Verweis auf die eigene Tabelle (Hierarchie) hat er keine Wirkung, auch das wird gemeldet.
 - Im `load_order.sql` eines SQL-Laufs stört der Kreis nicht: Die Fremdschlüssel werden dort ohnehin erst nach allen Daten angelegt.
 
-Der Verweis sagt *irgendein* Konto — nicht eines des Kunden selbst. Wo es auf bestimmte, zueinander passende Datensätze ankommt, legt eine [Verknüpfungskette](#verknüpfungsketten-tdchain) sie fest.
+Der Verweis sagt *irgendein* Konto — nicht eines des Kunden selbst.
 
 ### Führende Nachschlageliste
 
@@ -184,6 +184,8 @@ Zwei Vorschauen, beide über denselben Python-Läufer wie der echte Lauf, beide 
 
 - der **Vorschau-Knopf** in der Toolbar des Spalten-Tabs zeigt die **Werte** als Tabelle im Dialog; leere Werte erscheinen als `NULL`
 - der **Play-Knopf in der Editor-Titelleiste** (<kbd>Strg</kbd>+<kbd>F5</kbd>) erzeugt die **fertige Datei** und öffnet sie als schreibgeschützten Vorschau-Editor — für jeden Dateityp außer den Binärformaten Excel und Parquet, ein SQL-Skript mit SQL-Hervorhebung; siehe [Datei-Vorschau](Ausgabeformate#datei-vorschau)
+
+Ein **eindeutiger Fremdschlüssel** findet unter 20 Datensätzen der referenzierten Tabelle nicht immer 20 eigene Ziele — erst recht nicht mit einer Bedingung („nur versandte Bestellungen“). Die Vorschau erzeugt dann so viele Datensätze, wie er bedienen kann, so wie ein Projekt es tut, in dem er die Datensatzanzahl bestimmt; das Protokoll im Ausgabekanal nennt die Zahl.
 
 Die Datei-Vorschau steht auch in der Seitenleiste (Symbol in der Zeile einer Tabelle) und im Explorer auf einer `.td`. Aus der Befehlspalette heraus nimmt **„Datenschmiede: Datei-Vorschau“** den Table Editor im Vordergrund — und gibt es keinen, fragt der Befehl, welche `.td` des Workspace gemeint ist, und zeigt je Eintrag den konfigurierten Dateityp (bei genau einer Tabelle entfällt die Frage).
 
@@ -281,46 +283,52 @@ Die Abfrage liefert je Tabelle deren `ddl` — die `CREATE TABLE`-Anweisung, die
 
 Wertelisten sind die einzige Stelle, an der **echte Werte** in den Workspace gelangen können — deshalb sind sie im Review **ausgeschaltet**, bis sie angenommen werden, zeigen dort ihre Werte und lassen sich zeilenweise abwählen. Vorgeschlagen werden sie nur für Spalten mit höchstens 50 verschiedenen, sich wiederholenden Werten; seltene Werte (unter fünf Vorkommen, in Dateien mit weniger als 100 Zeilen unter zwei) werden nicht aufgeführt, freie Texte, E-Mail-Adressen und eindeutige Spalten nie. Die Regeln stehen im Skript `python/profile_data.py`, das nichts anderes ausgibt als Zählungen, Anteile, Längen und diese Listen. Für Excel-Dateien braucht es das Python-Paket `openpyxl`, für Parquet `pyarrow`.
 
-## Verknüpfungsketten (`.tdchain`)
+## Mengenoperationen (`.tdset`)
 
-Zufällig erzeugte Daten enthalten selten genau die Konstellation, die ein Test braucht: einen VIP-Kunden mit einem Depotkonto, das zugleich das Hauptkonto eines Firmenkunden ist, der wiederum ein Kreditkonto hat. Eine **Verknüpfungskette** beschreibt eine solche Folge Schritt für Schritt — in einer eigenen Datei mit eigenem Editor. Ein [Testdatenprojekt](#testdatenprojekte-tdproject) wählt sie im Tab [„Ketten“](#tab-ketten) aus und legt fest, wie oft sie entsteht; sein Lauf erzeugt sie dann **zusätzlich** zu den Datensätzen, die die Tabellen ohnehin bekommen.
+Eine Mengenoperation verknüpft **zwei oder mehr erzeugte Tabellen nach dem Lauf** zu einem Ergebnis und schreibt es als **eigene Datei** — wie in SQL mit `UNION`, `UNION ALL`, `INTERSECT` und `MINUS`. Damit entstehen Dateien, die sich aus den Tabellen ergeben, statt selbst erzeugt zu werden: alle Partner aus Kunden und Lieferanten, die Bestellungen ohne Lieferung, die Artikel, die in beiden Katalogen stehen. Jede `.tdset`-Datei beschreibt eine Mengenoperation und öffnet als Editor mit zwei Tabs; die Dateitypen JSON, XML und feste Satzlänge bringen wie im Table Editor je einen dritten mit.
 
-### Tab „Kette“
+| Operation | Ergebnis |
+| :--- | :--- |
+| `UNION` | die Datensätze beider Seiten, jeder verschiedene einmal |
+| `UNION ALL` | die Datensätze beider Seiten, wie sie sind — Duplikate bleiben |
+| `INTERSECT` | die verschiedenen Datensätze des bisherigen Ergebnisses, die auch die Tabelle enthält |
+| `MINUS` | die verschiedenen Datensätze des bisherigen Ergebnisses, die die Tabelle **nicht** enthält |
 
-![Ketten-Editor, Tab „Kette“](images/ketten-editor-kette.png)
+### Tab „Mengenoperation“
 
-Der Tab enthält den **Namen**, eine Beschreibung (Markdown) und die **Schritte**. Unter dem Namen wählen Projekte die Kette aus; bleibt das Feld leer, gilt der Dateiname ohne Endung.
+![Mengenoperations-Editor, Tab „Mengenoperation“](images/mengenoperation-editor.png)
 
-- Ein Schritt nennt eine **Tabelle** des Workspace und beliebig viele **Bedingungen** über deren Spalten — dieselben Vergleiche und Werte wie bei den [Bedingungen eines Fremdschlüssels](#bedingungen-nur-bestimmte-datensätze-referenzieren).
-- Ab dem zweiten Schritt steht darüber **„verknüpft über“**: der Fremdschlüssel, der den Schritt mit dem davor verbindet. Zur Auswahl stehen die Fremdschlüssel zwischen den beiden Tabellen, in beiden Richtungen; gibt es genau einen, ist er schon gewählt.
-- Dieselbe Tabelle darf **mehrfach** vorkommen — Kunde → Konto → Kunde → Konto. Dafür müssen die beiden Tabellen aufeinander zeigen, einer der beiden Fremdschlüssel also [nachträglich gefüllt](#gegenseitige-referenzen-nachträglich-füllen) werden.
+Der Tab hat zwei Listen:
 
-### Tab „Diagramm“
+- **Tabellen**: Die erste ist die Ausgangstabelle, jede weitere bekommt ihre Operation. Verknüpft wird **von oben nach unten**, ohne Klammern und ohne Vorrang: `A UNION B MINUS C` ist `(A UNION B) MINUS C`. Die Reihenfolge lässt sich mit den Pfeilen der Zeile ändern.
+- **Ergebnisspalten**: je Zeile der Name der Spalte in der Ergebnisdatei und — je Tabelle eine Auswahl — die Spalte, die sie dort liefert. Zugeordnet wird also **der Position nach, nicht dem Namen nach**: `land` kann aus `kunden.land` und aus `lieferungen.empfaenger_land` kommen. **„Spalten der ersten Tabelle“** übernimmt deren Spalten als Ergebnisspalten; die übrigen Tabellen bekommen ihre gleichnamigen zugeordnet.
 
-![Ketten-Editor, Tab „Diagramm“](images/ketten-editor-diagramm.png)
+Was dabei gilt:
 
-Zeigt die Kette als Bild, gezeichnet wie das [ER-Diagramm](#tab-er-diagramm) eines Projekts: je Schritt ein Kasten, in der Reihenfolge der Schritte und mit „Schritt n“ überschrieben — eine Tabelle, die zweimal vorkommt, steht also zweimal da. Die Kanten sind die Fremdschlüssel der Verknüpfungen; die Kästen zeigen die Schlüsselspalten und die Spalten, auf die eine Bedingung schaut, mit der Bedingung daneben (`= CH`). Hat der Fremdschlüssel einer Verknüpfung selbst Bedingungen, stehen sie beim Datensatz, auf den er zeigt, mit dabei. Ein Klick auf einen Kasten öffnet die `.td`-Datei seiner Tabelle; Verschieben, Zoomen, **„Alle Spalten“** und **„SVG“** arbeiten wie dort.
+- Zwei Datensätze sind **gleich, wenn sie in allen Ergebnisspalten übereinstimmen** — zwei leere Werte gelten dabei als gleich. Wer nur Schlüssel vergleichen will, nimmt nur die Schlüsselspalten als Ergebnisspalten.
+- Der **Datentyp** einer Ergebnisspalte ist der der Spalte, die die erste Tabelle liefert. Liefert eine andere Tabelle einen anderen Datentyp, warnt der Editor: Verglichen werden die Werte, wie sie erzeugt wurden, eine Zahl `7` ist also nicht der Text `"7"`.
+- Die **Reihenfolge** des Ergebnisses ist die der Ausgangstabelle; ein `UNION` hängt an, was die weitere Tabelle Neues bringt.
+- Verknüpft werden **Tabellen** — auch temporäre, die selbst keine Datei schreiben —, nicht die Ergebnisse anderer Mengenoperationen.
 
-### Was ein Lauf daraus macht
+### Tab „Übersicht“ und Ausgabe
 
-Ein Lauf erzeugt je Kette und Schritt **einen Datensatz**: Er erfüllt die Bedingungen des Schritts, und der Fremdschlüssel der Verknüpfung zeigt genau auf den Datensatz des Nachbarschritts derselben Kette. Aus `Anzahl = 5` im Projekt und vier Schritten werden also fünf Ketten mit je vier Datensätzen.
+**Schema**, **Name** und **Beschreibung** bezeichnen die Mengenoperation wie eine Tabelle; beide teilen sich den Namensraum, ein Name darf also nicht doppelt vergeben sein. Darunter steht dieselbe Karte **Ausgabe** wie im Table Editor: CSV, Excel, JSON, XML, feste Satzlänge, SQL-Skript, Parquet oder ein [eigener Dateigenerator](Ausgabeformate#eigene-dateigeneratoren-filegen), mit allen Einstellungen, der Dateiname-Vorlage samt Variablen (`{records}` ist die Anzahl des Ergebnisses) und — je nach Dateityp — den Tabs für Zielstruktur und Satzaufbau, die sich auf die Ergebnisspalten beziehen (siehe [Ausgabeformate](Ausgabeformate)).
 
-- Die Spalten, auf die die Bedingungen schauen, werden **passend gemacht** wie bei den [zusätzlichen Datensätzen](#zusätzliche-datensätze-passende-elternsätze-erzeugen) eines Fremdschlüssels: gesetzt, neu gezogen oder als passende Zeile einer Nachschlageliste gewählt. Hat der Fremdschlüssel der Verknüpfung selbst Bedingungen, gelten sie für den Datensatz, auf den er zeigt, zusätzlich.
-- Die Datensätze eines Schritts stehen **am Ende** seiner Tabelle. Hängt die Tabelle über den Fremdschlüssel der Verknüpfung an der des Nachbarschritts (er bestimmt ihre Datensatzanzahl), ist der Datensatz stattdessen **einer der Kind-Datensätze**, die dessen Datensatz ohnehin bekommt — die Kardinalität im Projekt bleibt gewahrt. Braucht eine Kette mehr Kinder eines Datensatzes, als die Kardinalität erlaubt, bricht der Lauf mit einer Meldung ab.
-- Alle **übrigen** Spalten und Fremdschlüssel der Datensätze werden wie sonst erzeugt; ein **Leer-Anteil** spart die Verknüpfungen und die Bedingungsspalten aus, und ein **eindeutiger** Fremdschlüssel behält die Verknüpfungen der Ketten und verteilt die übrigen Datensätze um sie herum.
-- Am Ende **prüft** der Lauf jede Kette: Erfüllt ein Datensatz seine Bedingungen nicht oder zeigt eine Verknüpfung woandershin, bricht er ab, statt Daten zu liefern, die nur angeblich passen.
-- Die Datensätze zählen in der Übersicht „Generierte Dateien“ und im ER-Diagramm des Projekts mit, das Protokoll des Laufs nennt sie je Kette und Schritt, und `--scale` der Kommandozeile skaliert die Anzahl wie eine feste Datensatzanzahl. Die Vorschau einer Tabelle kennt kein Projekt und damit keine Ketten.
-- **Nicht möglich** ist eine Verknüpfung über einen Verweis auf die eigene Tabelle (Hierarchie), ein Schritt in einer Tabelle mit **führender Nachschlageliste** und derselbe Fremdschlüssel für **beide** Nachbarn eines Schritts — er hat nur einen Wert. Das und alles, was nicht (mehr) zusammenpasst — eine Tabelle, die es nicht mehr gibt, eine umbenannte Spalte —, zeigt der Editor am Feld und die Problems-Ansicht an der Zeile des Schritts in der Kettendatei; ein Projekt, das eine solche Kette auswählt, meldet das an seinem Eintrag und läuft nicht.
+### Vorschau
 
-Im Beispiel legt `chains/lieferung_schweiz.tdchain` drei Schritte fest: ein Kunde mit `land = CH`, eine seiner Bestellungen mit `status = GELIEFERT` und deren Lieferung mit `zugestellt = true`. Das Projekt „Webshop“ nimmt sie 25-mal auf; weil Bestellungen und Lieferungen über die Fremdschlüssel der Verknüpfungen an ihren Elterntabellen hängen, kommen dabei nur 25 Kunden hinzu — die Bestellungen und Lieferungen der Kette sind welche von denen, die diese Kunden ohnehin bekommen.
+Der Knopf **„Vorschau“** im Tab „Mengenoperation“ zeigt die ersten Datensätze des Ergebnisses als Tabelle, die **Datei-Vorschau** (Play-Knopf der Titelleiste, <kbd>Strg</kbd>+<kbd>F5</kbd>, Symbol in der Seitenleiste) die fertige Datei. Beide erzeugen die beteiligten Tabellen mit je 20 Datensätzen — jede für sich, wie die [Vorschau einer Tabelle](#vorschauen). Sie zeigen damit, **wie** das Ergebnis aufgebaut und geschrieben wird; wie viele Datensätze es enthält, sagt erst ein Lauf mit den Anzahlen eines Projekts.
 
-### Ketten aus älteren Projekten
+### Im Projekt und im Lauf
 
-Projekte aus der Zeit, als die Schritte noch in der Projektdatei standen (`[[chains.steps]]`), bleiben lesbar: Der Projekt-Editor bietet beim Öffnen und im Tab „Ketten“ an, solche Ketten in eigene `.tdchain`-Dateien neben dem Projekt zu verschieben. Bis dahin meldet die Problems-Ansicht sie, ein Lauf startet nicht, und eine Umbenennung von Tabellen oder Spalten zieht ihre Schritte nicht nach.
+In einem [Testdatenprojekt](#testdatenprojekte-tdproject) steht eine Mengenoperation im [Tab „Tabellen“](#tab-tabellen) unter ihrem Schema neben den Tabellen. Sie auszuwählen nimmt die Tabellen mit auf, die sie liest; eine Datensatzanzahl hat sie nicht, ihre Zeile zeigt stattdessen, was sie verknüpft. Der Lauf berechnet die Mengenoperationen **nach der letzten Tabelle**, in der Reihenfolge des Projekts, und schreibt jede wie eine Tabelle.
+
+Wird eine Tabelle oder Spalte umbenannt, folgt der neue Name auch in die Mengenoperationen (siehe [Umbenennen und Verwendungen](#umbenennen-und-verwendungen)); was einem Ergebnis im Weg steht, meldet die [Problems-Ansicht](#validierung-problems-ansicht).
+
+Im Beispiel gibt es zwei: `sets/offene_bestellungen.tdset` zieht von den Bestellungen die ab, zu denen es eine Lieferung gibt (`bestellungen MINUS lieferungen` über `bestell_nr`) — übrig bleiben die neuen, bezahlten und stornierten. `sets/laender.tdset` sammelt per `UNION` die Länder aus Kunden, Adressen (einer temporären Tabelle) und Lieferungen, wo die Spalte `empfaenger_land` heißt, und schreibt sie als JSON.
 
 ## Testdatenprojekte (`.tdproject`)
 
-Ein Testdatenprojekt bündelt eine Auswahl von Tabellen mit Datensatzanzahl je Tabelle, ausgewählten Verknüpfungsketten, verknüpftem Python-Interpreter und Ausgabeordner — die Grundlage für den Generator-Lauf. Der Editor hat vier Tabs.
+Ein Testdatenprojekt bündelt eine Auswahl von Tabellen mit Datensatzanzahl je Tabelle — und die [Mengenoperationen](#mengenoperationen-tdset), die daraus berechnet werden —, verknüpftem Python-Interpreter und Ausgabeordner: die Grundlage für den Generator-Lauf. Der Editor hat drei Tabs.
 
 ### Tab „Übersicht“
 
@@ -331,7 +339,7 @@ Ein Testdatenprojekt bündelt eine Auswahl von Tabellen mit Datensatzanzahl je T
 - **Ausgabeordner** als Tag-Feld: fester Text (auch per Ordner-Auswahldialog) plus Variablen wie `{date}`, `{time}`, `{datetime}`, `{timestamp}` und `{project}`, z. B. `output/{project}_{datetime}`. Relative Pfade beziehen sich auf den Ordner der Projektdatei; der Projektname ergibt immer genau einen Ordnernamen (ein `/` darin wird zu `_`); leer gilt `output`
 - **Seed** und **Stichtag** — siehe unten
 - der **Start-Knopf** des Laufs
-- die Übersicht **„Generierte Dateien“**: je ausgewählter Tabelle die Dateiname-Vorlage und die aus der Konfiguration **berechnete Datensatzanzahl** — bei referenzierten Tabellen die Kardinalität entlang der FK-Kette multipliziert (z. B. `2.000 × 1..5 → 2.000..10.000`) —, daneben unter **„Letzter Lauf“** die Anzahl, die der letzte Lauf wirklich erzeugt hat, mit einem Balken zum Größenvergleich. Die Datensätze aus Verknüpfungsketten und aus „Zusätzliche Datensätze“ zählen mit; bestimmt ein Fremdschlüssel mit Bedingungen die Anzahl, beginnt die Spanne bei dem, was sicher entsteht (im Beispiel `25..10.125` Lieferungen)
+- die Übersicht **„Generierte Dateien“**: je ausgewählter Tabelle die Dateiname-Vorlage und die aus der Konfiguration **berechnete Datensatzanzahl** — bei referenzierten Tabellen die Kardinalität entlang der FK-Kette multipliziert (z. B. `2.000 × 1..5 → 2.000..10.000`) —, daneben unter **„Letzter Lauf“** die Anzahl, die der letzte Lauf wirklich erzeugt hat, mit einem Balken zum Größenvergleich. Die Datensätze aus „Zusätzliche Datensätze“ zählen mit; bestimmt ein Fremdschlüssel mit Bedingungen die Anzahl, beginnt die Spanne bei dem, was sicher entsteht (im Beispiel `0..10.000` Lieferungen). Eine ausgewählte Mengenoperation steht als weitere Datei darunter; ihre Anzahl ergibt sich erst im Lauf
 
 ### Seed und Stichtag
 
@@ -361,16 +369,7 @@ Jede Tabellenzeile hat:
 - ein **Datensätze**-Feld, sobald sie ausgewählt ist: **primäre** Tabellen (ohne ausgehenden Fremdschlüssel) bekommen eine feste Gesamtanzahl (mit Tausendertrennzeichen angezeigt), **referenzierte** Tabellen die Anzahl **je Datensatz** der referenzierten Tabelle — als feste Zahl (`5`) oder Bereich (`1..3`). Tabellen mit führender Nachschlageliste brauchen kein Feld
 - einen Knopf zum direkten **Öffnen** der `.td`-Datei
 
-### Tab „Ketten“
-
-![Projekt-Editor, Ketten-Tab](images/projekt-editor-ketten.png)
-
-Die [Verknüpfungsketten](#verknüpfungsketten-tdchain) des Workspace zum Auswählen — festgelegte Folgen zusammengehöriger Datensätze über mehrere Tabellen, jede eine eigene `.tdchain`-Datei. Jede Zeile zeigt den Namen der Kette, ihre Schritte auf einen Blick (`shop.core.kunden → shop.sales.bestellungen → shop.sales.lieferungen`) und ihren Pfad:
-
-- ein **Haken** nimmt die Kette ins Projekt auf. Die Tabellen ihrer Schritte kommen dabei mit, soweit sie noch fehlen — samt allem, was sie über Fremdschlüssel und Generatoren brauchen; ihre Datensatzanzahl ist danach im Tab „Tabellen“ einzutragen. Wird der Haken entfernt, bleiben die Tabellen im Projekt
-- das Feld **Anzahl** daneben sagt, wie oft ein Lauf die Kette erzeugt (zunächst `1`); dieselbe Kette kann in mehreren Projekten stehen, je mit eigener Anzahl
-- der Knopf der Zeile öffnet die Kette in ihrem Editor, **„Neue Kette…“** legt eine an
-- was nicht passt — eine Kette, die es nicht mehr gibt, eine fehlende Anzahl, eine Tabelle der Kette, die nicht zum Projekt gehört, eine Kette mit eigenen Problemen —, steht an der Zeile und in der Problems-Ansicht und hält den Lauf an
+Die [Mengenoperationen](#mengenoperationen-tdset) des Workspace stehen im selben Baum, unter ihrem Schema und mit eigenem Symbol. Eine auszuwählen nimmt die Tabellen mit auf, die sie liest — die bleiben gesperrt, solange die Mengenoperation ausgewählt ist. Statt eines Datensätze-Felds zeigt ihre Zeile, was sie verknüpft (`bestellungen MINUS lieferungen`); in der Projektdatei steht sie als `[[sets]]`-Eintrag mit ihrem Pfad. Die Zahl im Titel des Tabs zählt nur die Tabellen.
 
 ### Tab „ER-Diagramm“
 
@@ -408,9 +407,10 @@ Gestartet wird über den **Run-Knopf** in der Editor-Titelleiste des Projekt-Edi
 Ablauf:
 
 1. **Reihenfolge bestimmen** — Tabellen topologisch nach Fremdschlüssel- und Generator-Referenzen, innerhalb einer Tabelle Spalte für Spalte (abhängige Spalten nach ihren Quellen, eigener Code zuletzt). Ein Fremdschlüssel, der nachträglich gefüllt wird, zählt dabei nicht: Seine Spalte entsteht, sobald die Tabelle existiert, auf die er zeigt
-2. **Daten erzeugen** — vektorisiert über pandas/numpy; referenzierte Tabellen entstehen über die Kardinalität je Datensatz der referenzierten Tabelle, die treibende FK-Spalte gleich mit. Bei einer führenden Nachschlageliste ergibt sich die Anzahl stattdessen aus der Liste. Dazu kommen die zusätzlichen Datensätze der Fremdschlüssel und die Datensätze der Verknüpfungsketten, deren Bedingungsspalten passend gemacht werden. Doppelte Werte eindeutiger Spalten werden gezielt neu gezogen; zuletzt werden die Leer-Anteile geleert. Zum Schluss prüft der Lauf, dass diese Datensätze ihre Bedingungen erfüllen und jede Verknüpfung einer Kette stimmt — sonst bricht er ab
+2. **Daten erzeugen** — vektorisiert über pandas/numpy; referenzierte Tabellen entstehen über die Kardinalität je Datensatz der referenzierten Tabelle, die treibende FK-Spalte gleich mit. Bei einer führenden Nachschlageliste ergibt sich die Anzahl stattdessen aus der Liste. Dazu kommen die zusätzlichen Datensätze der Fremdschlüssel, deren Bedingungsspalten passend gemacht werden. Doppelte Werte eindeutiger Spalten werden gezielt neu gezogen; zuletzt werden die Leer-Anteile geleert. Zum Schluss prüft der Lauf, dass diese Datensätze ihre Bedingungen erfüllen — sonst bricht er ab
 3. **Schreiben** — eine Datei je Tabelle im konfigurierten Dateityp (CSV, Excel, JSON, XML, SQL, Parquet, feste Satzlänge oder ein eigener Dateigenerator) in den aufgelösten Ausgabeordner; temporäre Tabellen werden erzeugt, aber nicht geschrieben. Verschachtelt eine Datei die Datensätze anderer Tabellen, wird sie erst geschrieben, sobald diese erzeugt sind — das Protokoll sagt das dazu
-4. **Ladeskript** — sobald mindestens eine Tabelle als SQL geschrieben wurde, entsteht zusätzlich `load_order.sql` mit der Reihenfolge der SQL-Dateien und den Fremdschlüsseln (siehe [SQL-Skript](Ausgabeformate#sql-skript))
+4. **Mengenoperationen** — nach der letzten Tabelle werden die [Mengenoperationen](#mengenoperationen-tdset) des Projekts berechnet und wie Tabellen geschrieben, jede als eigene Datei
+5. **Ladeskript** — sobald mindestens eine Tabelle als SQL geschrieben wurde, entsteht zusätzlich `load_order.sql` mit der Reihenfolge der SQL-Dateien und den Fremdschlüsseln (siehe [SQL-Skript](Ausgabeformate#sql-skript))
 
 Der Fortschritt erscheint als **abbrechbare Benachrichtigung** mit Fortschrittsbalken. Das vollständige Protokoll — Tabellen, Spalten mit Werteanzahl, `ctx.log`-Ausgaben, Python-Tracebacks — steht im Ausgabekanal **„Datenschmiede“**; dort steht auch, welcher Zwischenspeicher verwendet wird und mit welchem Seed und Stichtag der Lauf erzeugt hat. Fehlende Python-Pakete werden mit Ein-Klick-Installation in einem sichtbaren Terminal gemeldet — Excel braucht zusätzlich `openpyxl`, Parquet `pyarrow`; beide werden erst beim Schreiben geladen. Ein unbekannter Dateityp bricht den Lauf ab.
 
@@ -426,18 +426,17 @@ Weil alles über Namen verknüpft ist, zieht eine Umbenennung Kreise: der Fremds
 
 | Was | Wo der Name verwendet wird |
 | --- | --- |
-| **Tabelle** (`schema.name`) | Fremdschlüssel anderer Tabellen, Generator-Parameter vom Typ Tabelle, Kind-Datensätze einer Zielstruktur, die Schritte und Verknüpfungen der Verknüpfungsketten |
-| **Spalte** | Fremdschlüssel, die auf sie zeigen, und deren Bedingungen; Verknüpfungen und Bedingungen der Verknüpfungsketten; in der eigenen Tabelle: Parameter vom Typ „eigene Spalte“, `{spalte}`-Platzhalter, `{column:spalte}` in Datei-, Blatt- und Tabellennamen, Zielstruktur (JSON/XML), Satzaufbau |
+| **Tabelle** (`schema.name`) | Fremdschlüssel anderer Tabellen, Generator-Parameter vom Typ Tabelle (auch die eines Dateigenerators), Kind-Datensätze einer Zielstruktur, die Tabellen einer Mengenoperation |
+| **Spalte** | Fremdschlüssel, die auf sie zeigen, und deren Bedingungen; die Spaltenzuordnung einer Mengenoperation; in der eigenen Tabelle: Parameter vom Typ „eigene Spalte“, `{spalte}`-Platzhalter, `{column:spalte}` in Datei-, Blatt- und Tabellennamen, Zielstruktur (JSON/XML), Satzaufbau |
 | **Nachschlageliste** | Generator-Parameter vom Typ Liste (auch die eigener Generatoren), führende Nachschlageliste |
 | **Spalte einer Liste** | die Spaltenauswahl der Generatoren, die aus der Liste lesen |
-| **Generator / Dateigenerator** | `custom:<name>` als Generator einer Spalte bzw. als Dateityp einer Tabelle |
-| **Verknüpfungskette** | die Projekte, die sie auswählen |
+| **Generator / Dateigenerator** | `custom:<name>` als Generator einer Spalte bzw. als Dateityp einer Tabelle oder Mengenoperation |
 
-- **Im Editor umbenannt**: Wird der Name einer Tabelle, einer Spalte, einer Liste, einer Listenspalte oder einer Kette geändert und das Feld verlassen, bietet eine Meldung an, die Verweise nachzuziehen („… heißt jetzt …“, mit der Zahl der Stellen und Dateien). Dasselbe geschieht, wenn ein Generator in seinem Notebook einen neuen Namen bekommt und gespeichert wird. Die Einstellung `datenschmiede.updateReferencesOnRename` legt fest, ob gefragt, immer oder nie nachgezogen wird (siehe [Einstellungen](#einstellungen)).
-- **„Umbenennen…“** (Kontextmenü der Seitenleiste, Explorer → **Datenschmiede**, Befehlspalette für den Editor im Vordergrund) benennt ausdrücklich um: die Tabelle bzw. Liste selbst oder eine ihrer Spalten, eine Verknüpfungskette, einen Generator oder Dateigenerator — samt aller Verweise in einem Schritt, den ein **Rückgängig** vollständig zurücknimmt. Ein Name, den es schon gibt, wird abgelehnt.
+- **Im Editor umbenannt**: Wird der Name einer Tabelle, einer Spalte, einer Liste oder einer Listenspalte geändert und das Feld verlassen, bietet eine Meldung an, die Verweise nachzuziehen („… heißt jetzt …“, mit der Zahl der Stellen und Dateien). Dasselbe geschieht, wenn ein Generator in seinem Notebook einen neuen Namen bekommt und gespeichert wird. Die Einstellung `datenschmiede.updateReferencesOnRename` legt fest, ob gefragt, immer oder nie nachgezogen wird (siehe [Einstellungen](#einstellungen)).
+- **„Umbenennen…“** (Kontextmenü der Seitenleiste, Explorer → **Datenschmiede**, Befehlspalette für den Editor im Vordergrund) benennt ausdrücklich um: die Tabelle bzw. Liste selbst oder eine ihrer Spalten, einen Generator oder Dateigenerator — samt aller Verweise in einem Schritt, den ein **Rückgängig** vollständig zurücknimmt. Ein Name, den es schon gibt, wird abgelehnt. Auch eine Mengenoperation und ihre Ergebnisspalten lassen sich so umbenennen — auf sie verweist nichts, der neue Spaltenname folgt aber in ihre eigenen Ausgabe-Einstellungen.
 - **„Verwendungen anzeigen“** listet die Stellen auf; <kbd>Enter</kbd> öffnet die Datei im Editor, der Knopf der Zeile ihren Text an der Stelle. Namen, die nur im Python-Code eines Generators stehen (`ctx.table("…")`), erscheinen getrennt als *im Code genannt* — sie werden angezeigt, aber nie geändert.
-- **„Löschen…“** in der Seitenleiste verschiebt eine Datei in den Papierkorb und sagt vorher, was sie noch verwendet — auch die Projekte, die eine Tabelle auflisten oder eine Kette auswählen.
-- **Dateien verschieben**: Projekte führen ihre Tabellen über den Pfad. Wird eine `.td`-Datei (oder ein Ordner darüber) im Explorer umbenannt oder verschoben, werden die Pfade in den `.tdproject`-Dateien mitgeführt; VS Code fragt dabei selbst nach, ob die Extension das tun darf.
+- **„Löschen…“** in der Seitenleiste verschiebt eine Datei in den Papierkorb und sagt vorher, was sie noch verwendet — auch die Projekte, die eine Tabelle oder Mengenoperation auflisten.
+- **Dateien verschieben**: Projekte führen ihre Tabellen und Mengenoperationen über den Pfad. Wird eine `.td`- oder `.tdset`-Datei (oder ein Ordner darüber) im Explorer umbenannt oder verschoben, werden die Pfade in den `.tdproject`-Dateien mitgeführt; VS Code fragt dabei selbst nach, ob die Extension das tun darf.
 
 ![Verwendungen einer Tabelle](images/verwendungen.png)
 
@@ -456,7 +455,7 @@ Den fertigen Aufruf für ein Projekt legt **„Datenschmiede: Kommandozeile kopi
 
 ### `run <projekt.tdproject>`
 
-Erzeugt die Dateien des Projekts und meldet Tabelle für Tabelle, was entstanden ist.
+Erzeugt die Dateien des Projekts und meldet Tabelle für Tabelle — und danach Mengenoperation für Mengenoperation —, was entstanden ist.
 
 | Option | Wirkung |
 | --- | --- |
@@ -464,7 +463,7 @@ Erzeugt die Dateien des Projekts und meldet Tabelle für Tabelle, was entstanden
 | `--python <Pfad>` | Interpreter (Python ab 3.10). Ohne die Option: die Umgebungsvariable `DATENSCHMIEDE_PYTHON`, dann der im Projekt verknüpfte Interpreter, sofern es ihn auf diesem Rechner gibt, dann `python` bzw. `python3` aus dem Suchpfad |
 | `--seed <Zahl>`, `--date <Datum>` | Seed und Stichtag dieses Laufs statt der im Projekt gesetzten |
 | `--output <Ordner>` | Ausgabeordner statt des im Projekt gesetzten, relativ zum aktuellen Ordner; Variablen wie `{date}` gelten weiter |
-| `--scale <Faktor>` | multipliziert die festen Datensatzanzahlen — `0.1` für einen schnellen Probelauf, `10` für einen Lasttest. Anzahlen je referenziertem Datensatz (`1..3`) bleiben, sie wachsen über ihre Elterntabellen mit. Die Anzahl der Verknüpfungsketten und die zusätzlichen Datensätze eines Fremdschlüssels werden mitskaliert |
+| `--scale <Faktor>` | multipliziert die festen Datensatzanzahlen — `0.1` für einen schnellen Probelauf, `10` für einen Lasttest. Anzahlen je referenziertem Datensatz (`1..3`) bleiben, sie wachsen über ihre Elterntabellen mit. Die zusätzlichen Datensätze eines Fremdschlüssels werden mitskaliert |
 | `--check` | hält vor dem Erzeugen an: liest alles, baut den Plan, prüft Interpreter und Pakete und sagt, ob der Lauf starten kann |
 | `--emit-plan <Datei>` | schreibt den Plan des Laufs als JSON (`-` für die Standardausgabe) und hält an — ganz ohne Python |
 | `--json` | gibt den Fortschritt als JSON-Zeilen aus: die Ereignisse des Läufers, unverändert |
@@ -509,7 +508,7 @@ Gemeldet werden unter anderem:
 
 - fehlende oder nicht (mehr) existierende FK-Ziele, eine FK-Spalte, die auf sich selbst zeigt, und eine ungültige maximale Tiefe einer Hierarchie
 - an den Bedingungen eines Fremdschlüssels: eine fehlende Spalte, ein fehlender Wert, wo der Vergleich einen braucht, ein unbekannter Vergleich, eine Spalte, die die referenzierte Tabelle nicht hat, und in einer Hierarchie eine Bedingung auf die Fremdschlüssel-Spalte selbst; „Zusätzliche Datensätze“ mit ungültiger Anzahl, an einem Verweis auf die eigene Tabelle oder für eine Tabelle mit führender Nachschlageliste; „Nachträglich füllen“ an einem Verweis auf die eigene Tabelle
-- fehlende oder ungültige Generator-Parameter — auch Grenzen in falscher Reihenfolge (`min` größer als `max`)
+- fehlende oder ungültige Generator-Parameter — auch Grenzen in falscher Reihenfolge (`min` größer als `max`) —, ebenso bei den Parametern eines eigenen Dateigenerators in der Karte „Ausgabe“
 - `{spalte}`-Platzhalter, die auf eine nicht existierende Spalte (oder auf die Spalte selbst) zeigen
 - Referenzen auf umbenannte oder gelöschte Tabellen, Spalten, Nachschlagelisten, Generatoren und Dateigeneratoren
 - zyklische Referenzen zwischen Tabellen (sofern nicht einer der beteiligten Fremdschlüssel nachträglich gefüllt wird) und zwischen Spalten
@@ -518,11 +517,12 @@ Gemeldet werden unter anderem:
 - unbenannte oder nicht zugeordnete Knoten der JSON-/XML-Zielstruktur, Kind-Datensätze ohne Tabelle oder über eine Spalte, die kein Fremdschlüssel hierher ist, und Felder des Satzaufbaus ohne Spalte oder Breite
 - ein unbekannter Dateityp und eine ungültige Zahl von Nachkommastellen für Parquet
 - fehlende oder ungültige Datensatzanzahlen, verschwundene Tabellendateien, Tabellen, die eine Tabelle des Projekts braucht, die aber nicht zum Projekt gehören, sowie ein ungültiger Seed oder Stichtag im Projekt
-- an Verknüpfungsketten, in der `.tdchain`-Datei an der Zeile des Schritts: eine Kette ohne Schritte, ein Schritt ohne Tabelle, mit einer Tabelle, die es nicht gibt, oder mit einer, die eine führende Nachschlageliste hat, eine fehlende oder nicht (mehr) passende Verknüpfung, eine Verknüpfung über einen Verweis auf die eigene Tabelle, derselbe Fremdschlüssel für beide Nachbarn eines Schritts, unvollständige oder ungültige Bedingungen und Bedingungen auf Spalten, die es nicht gibt
-- an den Ketten eines Projekts, an der Zeile ihres `[[chains]]`-Eintrags: ein Eintrag ohne Namen, eine Kette, die es nicht gibt, eine fehlende oder ungültige Anzahl, eine Tabelle der Kette, die nicht zum Projekt gehört, eine Kette mit eigenen Problemen und eine, deren Schritte noch in der Projektdatei stehen
+- an Mengenoperationen: eine unbekannte Operation, ein Eintrag ohne Tabelle, eine Tabelle oder Spalte, die es nicht (mehr) gibt, eine Tabelle ohne Spalte für eine Ergebnisspalte, eine Ergebnisspalte ohne oder mit doppeltem Namen, ein Name, den schon eine Tabelle trägt, und — als Warnung — eine Mengenoperation mit weniger als zwei Tabellen oder ohne Ergebnisspalten sowie eine Spalte mit anderem Datentyp als dem der ersten Tabelle; dazu alles, was an der Ausgabe einer Tabelle gemeldet wird
+- an den Mengenoperationen eines Projekts, an der Zeile ihres `[[sets]]`-Eintrags: eine Datei, die es nicht gibt, und eine Tabelle, die die Mengenoperation liest, die aber nicht zum Projekt gehört
+- ein Projekt, das noch `[[chains]]`-Einträge enthält, bekommt an der Zeile des ersten eine Warnung: Verknüpfungsketten werden nicht mehr unterstützt, die Einträge bleiben ohne Wirkung und entfallen beim nächsten Speichern des Projekts
 - fehlende oder ungültige Gewichte in Nachschlagelisten
-- doppelt vergebene Namen, in jeder beteiligten Datei: zwei Tabellen mit demselben `schema.name`, zwei Generatoren, Dateigeneratoren, Nachschlagelisten oder Verknüpfungsketten gleichen Namens. Verweise laufen über den Namen und können die Dateien nicht auseinanderhalten; bis das behoben ist, gilt überall — in den Editoren wie im Lauf — die Datei, deren Pfad alphabetisch zuerst kommt
-- an Generatoren ein fehlender Name, unbenannte, doppelte oder unbekannt typisierte Parameter, eine `parameters()`-Zelle ohne Literal-Liste und eine leere `generate`-Methode; an Dateigeneratoren ein fehlender Name, eine unbekannte Struktur, eine unbrauchbare Dateiendung und eine leere `write`-Methode
+- doppelt vergebene Namen, in jeder beteiligten Datei: zwei Tabellen mit demselben `schema.name`, zwei Generatoren, Dateigeneratoren oder Nachschlagelisten gleichen Namens. Verweise laufen über den Namen und können die Dateien nicht auseinanderhalten; bis das behoben ist, gilt überall — in den Editoren wie im Lauf — die Datei, deren Pfad alphabetisch zuerst kommt
+- an Generatoren ein fehlender Name, unbenannte, doppelte oder unbekannt typisierte Parameter, ein `at_most`, das keinen anderen Parameter der Datei nennt, eine `parameters()`-Zelle ohne Literal-Liste und eine leere `generate`-Methode; an Dateigeneratoren ein fehlender Name, eine unbekannte Struktur, eine unbrauchbare Dateiendung, eine leere `write`-Methode und dieselben Prüfungen der Parameter
 - Python-Syntaxfehler in den Code-Zellen von `.tdgen` und `.filegen` (nur übersetzt, nie ausgeführt) sowie Meldungen aus eigenen `validate`-Methoden
 - kaputtes TOML/CSV mit genauer Zeile und Spalte
 
@@ -531,11 +531,11 @@ Gemeldet werden unter anderem:
 | Befehl | Wirkung |
 | --- | --- |
 | **Datenschmiede: Neue Tabelle erstellen…** | legt eine `.td` an |
+| **Datenschmiede: Neue Mengenoperation erstellen…** | legt eine `.tdset` an |
 | **Datenschmiede: Neue Nachschlageliste erstellen…** | legt eine `.lkp` an |
 | **Datenschmiede: Neue Nachschlageliste aus CSV…** | legt eine `.lkp` mit den Zeilen einer CSV-Datei an |
 | **Datenschmiede: Neuen Generator erstellen…** | legt eine `.tdgen` an |
 | **Datenschmiede: Neuen Dateigenerator erstellen…** | legt eine `.filegen` an |
-| **Datenschmiede: Neue Verknüpfungskette erstellen…** | legt eine `.tdchain` an |
 | **Datenschmiede: Neues Testdatenprojekt erstellen…** | legt eine `.tdproject` an |
 | **Datenschmiede: Tabellen importieren…** | leitet Tabellendefinitionen aus einem SQL-Skript, einem BigQuery-Schemaexport oder Datendateien ab |
 | **Datenschmiede: BigQuery-Schemaabfrage kopieren** | legt die Abfrage für den BigQuery-Import in die Zwischenablage |
@@ -543,22 +543,22 @@ Gemeldet werden unter anderem:
 | **Datenschmiede: Testdaten generieren** | startet den Lauf des offenen Projekts |
 | **Datenschmiede: Testdaten generieren (Projekt auswählen)…** | fragt zuerst nach dem Projekt |
 | **Datenschmiede: Kommandozeile kopieren** | legt den Aufruf der Kommandozeile für das Projekt in die Zwischenablage |
-| **Datenschmiede: Datei-Vorschau** | erzeugt 20 Datensätze als fertige Datei |
-| **Datenschmiede: Umbenennen…** | benennt eine Tabelle, Liste, Spalte, Verknüpfungskette oder einen Generator samt aller Verweise um |
+| **Datenschmiede: Datei-Vorschau** | erzeugt 20 Datensätze einer Tabelle — oder das Ergebnis einer Mengenoperation aus je 20 Datensätzen ihrer Tabellen — als fertige Datei |
+| **Datenschmiede: Umbenennen…** | benennt eine Tabelle, Mengenoperation, Liste, Spalte oder einen Generator samt aller Verweise um |
 | **Datenschmiede: Verwendungen anzeigen** | listet die Stellen, die einen Namen verwenden |
 | **Datenschmiede: Schema filtern…** | grenzt die Schema-Ansicht ein |
 
 Nur in den Menüs der Seitenleiste stehen „Schema-Filter aufheben“, „Alle aufklappen“, „Als Text öffnen“, „Im Explorer anzeigen“ und „Löschen…“.
 
-Die „Neu…“-Befehle stehen auch im **Kontextmenü des Explorers** unter **Datenschmiede** und als **+** in der Titelzeile der Ansichten der Seitenleiste. Aus dem Explorer heraus landet die neue Datei im angeklickten Ordner; sonst fragt der Befehl nach dem Ordner und schlägt zuerst die vor, in denen schon Dateien dieser Art liegen (gibt es nur einen Ort, entfällt die Frage). Im Explorer-Untermenü stehen außerdem „Testdaten generieren“ und „Kommandozeile kopieren“ auf einer `.tdproject`, „Datei-Vorschau“ auf einer `.td`, „Tabellen importieren…“, „Neue Nachschlageliste aus CSV…“ auf Ordnern und auf `.csv`-, `.tsv`- und `.txt`-Dateien sowie „Verwendungen anzeigen“ und „Umbenennen…“ auf `.td`, `.lkp`, `.tdgen`, `.filegen` und `.tdchain`.
+Die „Neu…“-Befehle stehen auch im **Kontextmenü des Explorers** unter **Datenschmiede** und als **+** in der Titelzeile der Ansichten der Seitenleiste. Aus dem Explorer heraus landet die neue Datei im angeklickten Ordner; sonst fragt der Befehl nach dem Ordner und schlägt zuerst die vor, in denen schon Dateien dieser Art liegen (gibt es nur einen Ort, entfällt die Frage). Im Explorer-Untermenü stehen außerdem „Testdaten generieren“ und „Kommandozeile kopieren“ auf einer `.tdproject`, „Datei-Vorschau“ auf einer `.td` oder `.tdset`, „Tabellen importieren…“, „Neue Nachschlageliste aus CSV…“ auf Ordnern und auf `.csv`-, `.tsv`- und `.txt`-Dateien sowie „Verwendungen anzeigen“ und „Umbenennen…“ auf `.td`, `.tdset`, `.lkp`, `.tdgen` und `.filegen`.
 
-<kbd>Strg</kbd>+<kbd>F5</kbd> — VS Codes gewohntes „Starten ohne Debugging“ — startet das, worum es im gerade offenen Editor geht: im Projekt den Lauf, in einer Tabelle die Datei-Vorschau. Es greift nur, solange einer dieser beiden Editoren im Vordergrund ist; überall sonst behält das Kürzel seine übliche Bedeutung. Umbelegen lässt es sich wie jedes andere über **Datei → Einstellungen → Tastenkombinationen**.
+<kbd>Strg</kbd>+<kbd>F5</kbd> — VS Codes gewohntes „Starten ohne Debugging“ — startet das, worum es im gerade offenen Editor geht: im Projekt den Lauf, in einer Tabelle oder Mengenoperation die Datei-Vorschau. Es greift nur, solange einer dieser Editoren im Vordergrund ist; überall sonst behält das Kürzel seine übliche Bedeutung. Umbelegen lässt es sich wie jedes andere über **Datei → Einstellungen → Tastenkombinationen**.
 
 ### Einstellungen
 
 | Einstellung | Wirkung |
 | --- | --- |
-| `datenschmiede.updateReferencesOnRename` | Was mit den Verweisen geschieht, wenn eine Tabelle, eine Spalte, eine Nachschlageliste, eine Verknüpfungskette oder ein Generator im Editor umbenannt oder eine Tabellendatei verschoben wird: `prompt` (Standard) fragt jedes Mal, `always` zieht sie ohne Rückfrage nach, `never` lässt sie, wie sie sind — die Problems-Ansicht meldet dann, was sich nicht mehr auflösen lässt |
+| `datenschmiede.updateReferencesOnRename` | Was mit den Verweisen geschieht, wenn eine Tabelle, eine Spalte, eine Nachschlageliste oder ein Generator im Editor umbenannt oder die Datei einer Tabelle oder Mengenoperation verschoben wird: `prompt` (Standard) fragt jedes Mal, `always` zieht sie ohne Rückfrage nach, `never` lässt sie, wie sie sind — die Problems-Ansicht meldet dann, was sich nicht mehr auflösen lässt |
 
 ## Sprache
 

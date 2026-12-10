@@ -1,4 +1,4 @@
-Jede Tabelle bestimmt selbst, **wie** und **wohin** sie geschrieben wird. Der Dateityp steht in der Karte **Ausgabe** im Übersicht-Tab des Table Editors; je nach Auswahl erscheinen dort andere Einstellungen — und bei JSON, XML und fester Satzlänge zusätzlich ein eigener Tab für den Aufbau der Datei.
+Jede Tabelle bestimmt selbst, **wie** und **wohin** sie geschrieben wird. Der Dateityp steht in der Karte **Ausgabe** im Übersicht-Tab des Table Editors; je nach Auswahl erscheinen dort andere Einstellungen — und bei JSON, XML und fester Satzlänge zusätzlich ein eigener Tab für den Aufbau der Datei. Dieselbe Karte hat der Editor einer [Mengenoperation](Funktionale-Dokumentation#mengenoperationen-tdset): Ihr Ergebnis wird mit denselben Dateitypen und Einstellungen geschrieben wie eine Tabelle.
 
 ![Karten „Dateiname“ und „Dateityp“ im Übersicht-Tab](images/table-editor-uebersicht.png)
 
@@ -199,7 +199,8 @@ Eine `.filegen`-Datei öffnet — wie ein `.tdgen` — als **Notebook** mit pers
 
 - **Kopfzelle** (Markdown): Name und Beschreibung
 - **Einstellungen**: `extension` (die geschriebene Dateiendung) und `structure` — `"none"`, `"json"` oder `"xml"`. Bei `json`/`xml` bekommt jede Tabelle, die diesen Generator verwendet, den passenden Struktur-Tab, und `ctx.as_json(df)`/`ctx.as_xml(df)` liefern genau diese Struktur fertig gerendert
-- **Testwerte**: eine freie Zelle, die ein kleines `df` für den Testlauf baut
+- **`parameters()`-Zelle**: die Parameter des Dateigenerators, beschrieben wie die eines `.tdgen` (siehe [Parameterdefinition](Generatoren#parameterdefinition)). Ihre Werte setzt jede Tabelle für sich, im Code kommen sie als `ctx.params` an
+- **Testwerte**: eine freie Zelle, die ein kleines `df` für den Testlauf baut — und, wo der Generator Parameter hat, deren Testwerte als `params = {…}`
 - **`write`**: die eine Pflichtmethode. Rückgabe `str` (mit dem Encoding der Tabelle geschrieben) oder `bytes` (unverändert geschrieben — so kommt z. B. eine Excel-Mappe heraus)
 
 Im Notebook ruft das Ausführen der `write`-Zelle die Methode mit dem `df` der Testwerte-Zelle auf und zeigt das Ergebnis darunter — gerendert wie im echten Lauf, mit den Standardeinstellungen einer Tabelle.
@@ -214,6 +215,8 @@ Die eingebauten Schreiber stehen als fertige Renderings bereit, damit ein Genera
 | `ctx.as_json(df)` / `ctx.as_xml(df)` | gerendert gemäß der Zielstruktur der Tabelle, samt Kind-Datensätzen |
 | `ctx.as_fixed(df)` / `ctx.as_excel(df)` | feste Satzlänge bzw. Excel-Mappe (`bytes`) |
 | `ctx.as_sql()` / `ctx.as_parquet()` | SQL-Skript (`str`) bzw. Parquet-Datei (`bytes`) mit den Einstellungen der Tabelle — einzelne lassen sich überschreiben, etwa `ctx.as_sql(dialect="postgres")` |
+| `ctx.params` | die Werte, die die Tabelle für die Parameter gesetzt hat — ein Dict mit dem Text je Parametername, `""` für einen leer gelassenen |
+| `ctx.lookup("liste", "spalte")` / `ctx.table("label", "spalte")` | die Werte einer Nachschlageliste bzw. die erzeugten Werte einer anderen Tabelle — für Parameter, die auf etwas verweisen |
 | `ctx.label`, `ctx.schema`, `ctx.table_name` | Bezeichner der laufenden Tabelle |
 | `ctx.records`, `ctx.columns`, `ctx.file_name`, `ctx.now` | Auskunft über den Erzeugungsvorgang |
 | `ctx.pd` / `ctx.np` | pandas / numpy |
@@ -221,7 +224,13 @@ Die eingebauten Schreiber stehen als fertige Renderings bereit, damit ein Genera
 
 `ctx.as_sql()` und `ctx.as_parquet()` arbeiten ohne Argument auf den Datensätzen in ihren **Datentypen** — das `df` der `write`-Methode enthält Datumswerte bereits als formatierten Text. Ein eigenes `df` lässt sich trotzdem übergeben.
 
-In der Karte **„Dateityp“** der Tabelle erscheinen alle Dateigeneratoren des Workspace unter **„Eigene Dateigeneratoren“**.
+Die Parameter gelten für die ganze Datei; ein `{spalte}` in einem Wert ist hier deshalb einfacher Text und kein Verweis auf eine Spalte. Eine Tabelle, die über einen Parameter vom Typ `table` genannt ist, gehört zum Lauf: Das Projekt nimmt sie automatisch auf, und die Datei wird erst geschrieben, wenn es sie gibt — gleich, welche der beiden zuerst erzeugt wird.
+
+In der Karte **„Dateityp“** der Tabelle erscheinen alle Dateigeneratoren des Workspace unter **„Eigene Dateigeneratoren“**. Hat der gewählte Generator Parameter, stehen sie direkt darunter — mit denselben Eingabefeldern wie im Parameter-Dialog einer Spalte (Auswahllisten für Tabellen, Nachschlagelisten und Spalten, Datumsfelder, feste Wertelisten) und denselben Prüfungen: Ein fehlender Pflichtwert, eine Zahl, die keine ist, oder ein Verweis auf etwas, das es nicht mehr gibt, steht als Hinweis an der Karte und in der Problems-Ansicht. Ein Parameter vom Typ `own_column` bietet die Spalten an, die in die Datei geschrieben werden. Die Werte stehen in der `.td`-Datei als Block `[output.params]`; Umbenennen und „Verwendungen“ folgen ihnen wie den Parametern einer Spalte.
+
+![Karte „Dateityp“ mit den Parametern eines eigenen Dateigenerators](images/table-editor-dateigenerator-parameter.png)
+
+Beispiele unter [`samples/filegen/`](https://github.com/E-Finance-Reply/datenschmiede/tree/main/samples/filegen): `csv_mit_kopfblock` (CSV hinter einem Kopfblock; Kennung und Zeile der Kopfzeile sind Parameter, die `partnerexport` setzt) und `json_umschlag` (JSON-Struktur der Tabelle in einem Umschlag mit Metadaten).
 
 ## Datei-Vorschau
 
@@ -229,6 +238,6 @@ Der **Play-Knopf in der Editor-Titelleiste** (Befehl **„Datenschmiede: Datei-V
 
 ![Datei-Vorschau als schreibgeschützter Editor](images/table-editor-datei-vorschau.png)
 
-Damit lässt sich das Ergebnis lesen, durchsuchen und kopieren wie jede andere Datei — die beste Kontrolle dafür, ob bei fester Satzlänge die Spalten wirklich untereinander stehen oder ob die XML-Verschachtelung stimmt. Die Vorschau braucht **kein Projekt**: Sie nutzt die in VS Code aktive Python-Umgebung. Aus der Befehlspalette heraus nimmt der Befehl den Table Editor im Vordergrund oder fragt, welche `.td` des Workspace gemeint ist.
+Damit lässt sich das Ergebnis lesen, durchsuchen und kopieren wie jede andere Datei — die beste Kontrolle dafür, ob bei fester Satzlänge die Spalten wirklich untereinander stehen oder ob die XML-Verschachtelung stimmt. Die Vorschau braucht **kein Projekt**: Sie nutzt die in VS Code aktive Python-Umgebung. Aus der Befehlspalette heraus nimmt der Befehl den Table Editor im Vordergrund oder fragt, welche `.td` des Workspace gemeint ist. Für eine Mengenoperation zeigt dieselbe Vorschau die Datei ihres Ergebnisses, berechnet aus je 20 Datensätzen ihrer Tabellen.
 
 Daneben gibt es im Spalten-Tab den **Vorschau-Knopf**, der die reinen **Werte** als Tabelle im Dialog zeigt — siehe [Benutzerhandbuch](Benutzerhandbuch#vorschau-20-datensätze-auf-knopfdruck).
