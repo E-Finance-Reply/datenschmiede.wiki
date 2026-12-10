@@ -34,7 +34,7 @@ Die Auswahlliste nennt die Generatoren mit ihrem Namen; in der `.td`-Datei steht
 | **Lookup List** | `lookup` | gewichtete Werte aus einer `.lkp`-Liste | `list`, `column` |
 | **Combine** | `combine` | eine Vorlage aus Werten anderer Spalten | `template` |
 | **Related Value** | `related` | den Wert einer Spalte genau des Datensatzes, auf den ein Fremdschlüssel zeigt | `fk`, `column` |
-| **Foreign Key** | `foreign-key` | Werte aus der referenzierten Spalte | — (kommt aus `fk_table`/`fk_column`); bei einer Hierarchie `max_depth` |
+| **Foreign Key** | `foreign-key` | Werte aus der referenzierten Spalte — mit Bedingungen nur aus den Datensätzen, die sie erfüllen | — (kommt aus `fk_table`/`fk_column`, Bedingungen aus `fk_conditions`); bei einer Hierarchie `max_depth` |
 
 Parameterpaare, die geordnet sein müssen (`min` nicht größer als `max`), prüfen Table Editor und Problems-Ansicht nach derselben Regel, sobald beide einen festen Wert haben.
 
@@ -70,7 +70,7 @@ Parameterpaare, die geordnet sein müssen (`min` nicht größer als `max`), prü
 
 **Related Value** liest den Wert einer Spalte **genau des Datensatzes, auf den ein Fremdschlüssel zeigt** — den Preis des Produkts in der Bestellposition (`einzelpreis` der Positionen im Beispiel). Gelesen, nicht gezogen, passt er also immer zum Schlüssel daneben; ein Datensatz mit leerem Fremdschlüssel bekommt keinen Wert. `fk` nennt die Fremdschlüssel-Spalte der eigenen Tabelle, `column` bietet dann die Spalten der Tabelle an, auf die sie zeigt. Über mehrere Fremdschlüssel hintereinander geht es mit `ctx.related` in einem eigenen Generator.
 
-**Foreign Key**, der Fremdschlüssel-Generator, wird beim Anhaken der FK-Checkbox automatisch und fest zugewiesen; die Zelle zeigt dann das Ziel (`Fremdschlüssel → shop.core.kunden.kunden_nr`). Die **erste** FK-Spalte einer Tabelle, die auf eine andere Tabelle zeigt, ist die *treibende*: Sie bestimmt zusammen mit der Kardinalität des Projekts die Datensatzanzahl. Weitere FK-Spalten ziehen nur Werte, ohne die Anzahl zu beeinflussen. Zeigt der Fremdschlüssel auf die eigene Tabelle, entsteht eine [Hierarchie](Funktionale-Dokumentation#hierarchien-fremdschlüssel-auf-die-eigene-tabelle); ihre maximale Tiefe steht als `max_depth` bei den Parametern.
+**Foreign Key**, der Fremdschlüssel-Generator, wird beim Anhaken der FK-Checkbox automatisch und fest zugewiesen; die Zelle zeigt dann das Ziel (`Fremdschlüssel → shop.core.kunden.kunden_nr`). Die **erste** FK-Spalte einer Tabelle, die auf eine andere Tabelle zeigt, ist die *treibende*: Sie bestimmt zusammen mit der Kardinalität des Projekts die Datensatzanzahl. Weitere FK-Spalten ziehen nur Werte, ohne die Anzahl zu beeinflussen. Zeigt der Fremdschlüssel auf die eigene Tabelle, entsteht eine [Hierarchie](Funktionale-Dokumentation#hierarchien-fremdschlüssel-auf-die-eigene-tabelle); ihre maximale Tiefe steht als `max_depth` bei den Parametern. [Bedingungen](Funktionale-Dokumentation#bedingungen-nur-bestimmte-datensätze-referenzieren) schränken ein, auf welche Datensätze der Fremdschlüssel zeigt (die Zelle nennt sie hinter dem Ziel), und ein [nachträglich gefüllter](Funktionale-Dokumentation#gegenseitige-referenzen-nachträglich-füllen) Fremdschlüssel — in der Zelle mit gestricheltem Pfeil `⇢` — erlaubt zwei Tabellen, aufeinander zu zeigen.
 
 ## Parameter aus anderen Spalten (`{spalte}`)
 

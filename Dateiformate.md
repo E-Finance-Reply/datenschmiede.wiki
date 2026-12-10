@@ -1,4 +1,4 @@
-Referenz der fünf Dateiformate. Alle Formate sind Klartext (TOML bzw. CSV), werden von den Editoren in einem **festen, git-diff-freundlichen Layout** geschrieben und lassen sich per Rechtsklick auf den Tab → **„Reopen Editor With…“ → Text Editor** (oder „Als Text öffnen“ in der Seitenleiste) als Rohtext bearbeiten — mit Syntaxhervorhebung für Abschnitte, Schlüssel, Werte und `{platzhalter}`, den Python-Code der Generatoren als eingebettetes Python, mit Kommentar-Umschaltung und automatisch geschlossenen Klammern und Anführungszeichen. Kaputte Dateien meldet die Problems-Ansicht mit genauer Zeile/Spalte.
+Referenz der sechs Dateiformate. Alle Formate sind Klartext (TOML bzw. CSV), werden von den Editoren in einem **festen, git-diff-freundlichen Layout** geschrieben und lassen sich per Rechtsklick auf den Tab → **„Reopen Editor With…“ → Text Editor** (oder „Als Text öffnen“ in der Seitenleiste) als Rohtext bearbeiten — mit Syntaxhervorhebung für Abschnitte, Schlüssel, Werte und `{platzhalter}`, den Python-Code der Generatoren als eingebettetes Python, mit Kommentar-Umschaltung und automatisch geschlossenen Klammern und Anführungszeichen. Kaputte Dateien meldet die Problems-Ansicht mit genauer Zeile/Spalte.
 
 | Datei | Inhalt | Format |
 | --- | --- | --- |
@@ -6,11 +6,12 @@ Referenz der fünf Dateiformate. Alle Formate sind Klartext (TOML bzw. CSV), wer
 | [`.lkp`](#nachschlageliste-lkp) | Eine Nachschlageliste | CSV |
 | [`.tdgen`](#generator-tdgen) | Ein Spaltengenerator (Python) | TOML |
 | [`.filegen`](#dateigenerator-filegen) | Ein Dateigenerator (Python) | TOML |
+| [`.tdchain`](#verknüpfungskette-tdchain) | Eine Verknüpfungskette | TOML |
 | [`.tdproject`](#testdatenprojekt-tdproject) | Ein Testdatenprojekt | TOML |
 
 **Alles ist UTF-8 ohne BOM** — Projektdateien, Plan-JSON und das Protokoll zwischen Extension-Host und Python. Die einzige Ausnahme ist die *erzeugte* Datei: Ihr Encoding kommt aus der Ausgabe-Konfiguration der Tabelle.
 
-**Referenzen laufen über logische Namen**, nicht über Dateipfade: Tabellen als `schema.name`, Nachschlagelisten über ihr `# name:`, Generatoren als `custom:<name>`. Dateien dürfen also umbenannt und verschoben werden; wird dagegen ein *Name* geändert, zieht die Extension die Verweise auf Wunsch nach — in Dateien, die so auf der Platte stehen, wie die Editoren sie schreiben —, und die Validierung meldet jede Stelle, die sich nicht mehr auflösen lässt.
+**Referenzen laufen über logische Namen**, nicht über Dateipfade: Tabellen als `schema.name`, Nachschlagelisten über ihr `# name:`, Verknüpfungsketten über ihr `name`, Generatoren als `custom:<name>`. Dateien dürfen also umbenannt und verschoben werden; wird dagegen ein *Name* geändert, zieht die Extension die Verweise auf Wunsch nach — in Dateien, die so auf der Platte stehen, wie die Editoren sie schreiben —, und die Validierung meldet jede Stelle, die sich nicht mehr auflösen lässt.
 
 ## Tabellendefinition (`.td`)
 
@@ -87,6 +88,8 @@ column = "code"
 - `schema` + `name` bilden die logische Identität `schema.name`. Die punktgetrennten Segmente des `schema` ergeben die Namensraum-Ebenen in Schema-Ansicht, Projekt-Editor und FK-Dialog.
 - `type` ist einer der Spaltentypen `string`, `text`, `integer`, `float`, `decimal`, `boolean`, `date`, `datetime`, `time`, `uuid`, `email` oder `json`.
 - `fk_table`/`fk_column` werden nur bei `fk = true` geschrieben; `fk_table` ist die logische Identität der Zieltabelle — auch die eigene Tabelle (eine Hierarchie).
+- `fk_deferred = true` direkt darunter: Der Fremdschlüssel wird **nachträglich gefüllt** — für zwei Tabellen, die aufeinander zeigen — und bestimmt nie die Datensatzanzahl seiner Tabelle.
+- `fk_conditions = [ … ]` steht nur dort, wo der Fremdschlüssel **Bedingungen** hat: je Bedingung eine Zeile `{ column = "…", operator = "…", value = "…" }` mit der Spalte der referenzierten Tabelle, dem Vergleich (`=`, `!=`, `<`, `<=`, `>`, `>=`, `in`) und dem Wert als Text. `fk_additional_records = 25` darunter nennt, wie viele Datensätze, die diese Bedingungen erfüllen, ein Lauf in der referenzierten Tabelle zusätzlich erzeugt; es fehlt, wo es keine sind.
 - `hidden = true` an einer Spalte: Sie wird erzeugt (und ist für Generatoren lesbar), aber **nicht** in die Ausgabedatei geschrieben.
 - `unique = true` an einer Spalte: Ihre Werte sind eindeutig (UQ im Grid). Die einzige Primärschlüssel-Spalte ist es auch ohne den Schlüssel.
 - `null_percent = …` an einer Spalte: der Anteil leerer Werte in Prozent (0 bis 100, Dezimalstellen erlaubt; Leer % im Grid).
@@ -96,6 +99,23 @@ column = "code"
 - Die maximale Tiefe einer Hierarchie steht beim Fremdschlüssel-Generator: `generator = "foreign-key"` mit `max_depth = "3"` in `[columns.generator_params]`.
 - `driving_lookup = "<listenname>"` auf oberster Ebene: Die Tabelle bekommt **genau einen Datensatz je Zeile** dieser Nachschlageliste; die Datensatzanzahl kommt dann aus der Liste und nicht aus dem Projekt.
 - `[output]` steht **vor** den `[[columns]]`.
+
+Ein Fremdschlüssel mit Bedingung, wie ihn `shop.sales.lieferungen` im Beispiel trägt:
+
+```toml
+[[columns]]
+name = "bestell_nr"
+type = "string"
+pk = false
+fk = true
+fk_table = "shop.sales.bestellungen"
+fk_column = "bestell_nr"
+fk_conditions = [
+	{ column = "status", operator = "in", value = "VERSANDT, GELIEFERT" },
+]
+unique = true
+description = "Zugehörige Bestellung — nur versandte und gelieferte"
+```
 
 ### Ausgabe-Blöcke
 
@@ -316,6 +336,48 @@ df = ctx.pd.DataFrame({"a": [1, 2, 3]})
 - `structure` ist `none`, `json` oder `xml`. Bei `json`/`xml` bekommt jede Tabelle mit diesem Dateityp den passenden Struktur-Tab, und `ctx.as_json(df)`/`ctx.as_xml(df)` liefern genau diese Struktur fertig gerendert.
 - `write` ist die einzige Pflichtmethode. Rückgabe `str` (mit dem Encoding der Tabelle geschrieben) oder `bytes` (unverändert geschrieben — so entsteht z. B. eine Excel-Mappe).
 
+## Verknüpfungskette (`.tdchain`)
+
+TOML. Eine Datei = eine Kette.
+
+```toml
+# Datenschmiede Verknüpfungskette
+name = "Zugestellte Lieferung in die Schweiz"
+description = """
+**Drei zusammengehörige Datensätze über drei Tabellen** …
+"""
+
+[[steps]]
+table = "shop.core.kunden"
+conditions = [
+	{ column = "land", operator = "=", value = "CH" },
+]
+
+[[steps]]
+table = "shop.sales.bestellungen"
+link = { table = "shop.sales.bestellungen", column = "kunden_nr" }
+conditions = [
+	{ column = "status", operator = "=", value = "GELIEFERT" },
+]
+
+[[steps]]
+table = "shop.sales.lieferungen"
+link = { table = "shop.sales.lieferungen", column = "bestell_nr" }
+conditions = [
+	{ column = "zugestellt", operator = "=", value = "true" },
+]
+```
+
+Gelesen: ein Kunde aus der Schweiz; eine Bestellung mit dem Status `GELIEFERT`, deren `kunden_nr` auf ihn zeigt; eine zugestellte Lieferung, deren `bestell_nr` auf diese Bestellung zeigt.
+
+**Regeln**
+
+- `name` ist der Name, unter dem Projekte die Kette auswählen. Bleibt er leer, gilt der Dateiname ohne Endung. Tragen zwei Kettendateien denselben Namen, meldet es die Validierung, und bis das behoben ist, gilt die Datei, deren Pfad alphabetisch zuerst kommt.
+- Jeder `[[steps]]`-Block ist ein Schritt, in der Reihenfolge der Kette; `table` ist die logische Identität `schema.name` seiner Tabelle. Dieselbe Tabelle darf mehrfach vorkommen.
+- `link` steht ab dem zweiten Schritt und nennt den Fremdschlüssel, der den Schritt mit dem davor verbindet: `table` ist die Tabelle, die den Fremdschlüssel **trägt** — die des Schritts selbst oder die des Schritts davor —, `column` seine Spalte.
+- `conditions` steht nur dort, wo der Schritt Bedingungen hat: je Bedingung eine Zeile mit der Spalte der Tabelle des Schritts, dem Vergleich (`=`, `!=`, `<`, `<=`, `>`, `>=`, `in`) und dem Wert als Text — geschrieben wie `fk_conditions` einer Tabellendefinition.
+- Wie oft die Kette erzeugt wird, steht nicht hier, sondern im Projekt, das sie auswählt.
+
 ## Testdatenprojekt (`.tdproject`)
 
 TOML.
@@ -347,12 +409,17 @@ records = "1..5"
 [[tables]]
 path = "tables/sales/lieferungen.td"
 records = 1
+
+[[chains]]
+name = "Zugestellte Lieferung in die Schweiz"
+records = 25
 ```
 
 **Regeln**
 
 - `path` ist der **workspace-relative Pfad** zur `.td`-Datei — die einzige Stelle, an der die Extension Pfade statt logischer Namen speichert; beim Öffnen wird gegen den Workspace aufgelöst und Abweichungen werden gemeldet. Wird eine `.td`-Datei im Explorer umbenannt oder verschoben, führt die Extension diese Pfade mit.
 - `records`: eine Zahl (ohne Anführungszeichen geschrieben) oder ein Bereich `"min..max"` (als String). Bei einer **primären** Tabelle (ohne ausgehenden Fremdschlüssel) ist es die feste Gesamtanzahl, bei einer **referenzierten** die Anzahl je Datensatz der referenzierten Tabelle — `records = 1` an den Lieferungen heißt also eine je Bestellung. Fehlt der Schlüssel ganz, hat die Tabelle eine **führende Nachschlageliste** und bezieht ihre Anzahl von dort.
+- `[[chains]]` steht hinter den Tabellen: je ausgewählter [Verknüpfungskette](#verknüpfungskette-tdchain) ein Block mit ihrem `name` und mit `records`, der Anzahl, wie oft ein Lauf sie erzeugt (eine ganze Zahl ab 1). Die Schritte stehen in der `.tdchain`-Datei. Ältere Projektdateien, in denen die Schritte noch als `[[chains.steps]]` unter dem Eintrag stehen, werden gelesen und unverändert zurückgeschrieben; der Projekt-Editor bietet an, sie in eigene Dateien zu verschieben, und bis dahin startet kein Lauf.
 - `python_path`/`python_id` speichern den verknüpften Interpreter (Pfad + ID der Python-Extension); beide werden beim Öffnen neu aufgelöst, mit Warnung bei verschwundenem oder zu altem Interpreter.
 - `output_path` ist eine Vorlage mit den Variablen `{project}`, `{date}`, `{time}`, `{datetime}`, `{timestamp}`; relative Pfade beziehen sich auf den Ordner der Projektdatei, leer gilt `output`.
 - `requirements` zeigt auf eine `requirements.txt` mit den Paketen, die eigene Generatoren über `pandas`/`numpy` hinaus brauchen — relativ zur Projektdatei oder absolut. Vor jedem Lauf wird der verknüpfte Interpreter dagegen geprüft.

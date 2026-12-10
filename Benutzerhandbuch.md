@@ -41,7 +41,7 @@ erDiagram
     kunden ||--o{ bestellungen : "1..5 je Kunde"
     kunden |o--o{ kunden : "geworben_von (Hierarchie)"
     bestellungen ||--o{ positionen : "1..4 je Bestellung"
-    bestellungen ||--|| lieferungen : "genau 1"
+    bestellungen ||--o| lieferungen : "genau 1, nur versandte"
     produkte ||--o{ positionen : "referenziert"
     adressen }o..o{ bestellungen : "Wertevorrat (temporär)"
 
@@ -72,11 +72,11 @@ erDiagram
     }
     lieferungen {
         string liefer_nr PK
-        string bestell_nr FK "eindeutig: genau 1 je Bestellung"
+        string bestell_nr FK "eindeutig, nur zu versandten Bestellungen"
     }
 ```
 
-Drei Dinge zeigt das Beispiel zusätzlich: `geworben_von` macht aus den Kunden eine **Hierarchie** (Kunden werben Kunden, 70 % stehen an der Spitze), die Bestellungen werden als **JSON** geschrieben, in dem jede Bestellung ihre Positionen und ihre Lieferung enthält, und **Seed** und **Stichtag** sind gesetzt — jeder Lauf erzeugt dieselben Datensätze.
+Fünf Dinge zeigt das Beispiel zusätzlich: `geworben_von` macht aus den Kunden eine **Hierarchie** (Kunden werben Kunden, 70 % stehen an der Spitze), die Bestellungen werden als **JSON** geschrieben, in dem jede Bestellung ihre Positionen und ihre Lieferung enthält, eine Lieferung gibt es nur zu versandten und gelieferten Bestellungen (eine **Bedingung** am Fremdschlüssel), die **Verknüpfungskette** „Zugestellte Lieferung in die Schweiz“ sorgt für 25 Schweizer Kunden mit je einer gelieferten Bestellung und deren zugestellter Lieferung, und **Seed** und **Stichtag** sind gesetzt — jeder Lauf erzeugt dieselben Datensätze.
 
 **So probiert man es aus:**
 
@@ -88,9 +88,9 @@ Drei Dinge zeigt das Beispiel zusätzlich: `geworben_von` macht aus den Kunden e
 
 ## 3. Die Seitenleiste
 
-Das Datenschmiede-Symbol in der Aktivitätsleiste öffnet vier Ansichten über den ganzen Workspace: **Projekte**, **Schema**, **Nachschlagelisten** und **Generatoren**.
+Das Datenschmiede-Symbol in der Aktivitätsleiste öffnet fünf Ansichten über den ganzen Workspace: **Projekte**, **Schema**, **Ketten**, **Nachschlagelisten** und **Generatoren**.
 
-![Die vier Ansichten der Seitenleiste](images/sidebar.png)
+![Die fünf Ansichten der Seitenleiste](images/sidebar.png)
 
 Beschriftet wird mit dem Namen **aus** der Datei — der Dateiname steht nur im Tooltip, zusammen mit der gerendert dargestellten Beschreibung. Ein Klick öffnet die Datei im passenden Editor. Die Schema-Ansicht verschachtelt die Tabellen nach ihrem `schema`-Feld und hat in der Titelleiste einen **Filter** („Schema filtern…“, aufgehoben über „Schema-Filter aufheben“) und „Alle aufklappen“.
 
@@ -98,7 +98,7 @@ Die Ansichten sind nicht nur zum Lesen da:
 
 - **+** in der Titelzeile jeder Ansicht legt eine neue Datei dieser Art an; eine leere Ansicht sagt, wofür sie da ist, und bietet das Anlegen der ersten Datei an
 - ein Projekt lässt sich direkt aus seiner Zeile **erzeugen**, eine Tabelle als **Vorschau** öffnen
-- das Kontextmenü jeder Datei bietet „Als Text öffnen“, „Im Explorer anzeigen“ und „Löschen…“, bei Tabellen, Listen und Generatoren außerdem „Verwendungen anzeigen“ und „Umbenennen…“ (siehe [Schritt 9](#9-fehler-finden-die-problems-ansicht))
+- das Kontextmenü jeder Datei bietet „Als Text öffnen“, „Im Explorer anzeigen“ und „Löschen…“, bei Tabellen, Ketten, Listen und Generatoren außerdem „Verwendungen anzeigen“ und „Umbenennen…“ (siehe [Schritt 10](#10-fehler-finden-die-problems-ansicht))
 
 Das ist der schnellste Weg durch ein gewachsenes Projekt: Statt sich durch Ordner zu klicken, sieht man die *logische* Struktur — und findet eine Tabelle über ihren Namensraum, auch wenn ihre Datei ganz woanders liegt.
 
@@ -134,6 +134,16 @@ Ein Klick auf die **FK-Checkbox** öffnet den Auswahl-Dialog:
 Oben eine **Live-Suche** über alle Tabellen und Spalten des Workspace, darunter der **Schema-Baum**. Ausgewählt wird eine **Spalte** — damit stehen Ziel-Tabelle und Ziel-Spalte in einem Schritt fest. Der Fremdschlüssel-Generator wird dabei automatisch zugewiesen; die Zelle zeigt danach das Ziel (`Fremdschlüssel → shop.core.kunden.kunden_nr`). Auch die eigene Tabelle steht zur Auswahl (*diese Tabelle*): Ein solcher Verweis macht aus ihr eine **Hierarchie**, im Beispiel die Spalte `geworben_von` der Kunden.
 
 > **Wichtig:** Die **erste** FK-Spalte einer Tabelle, die auf eine *andere* Tabelle zeigt, ist die *treibende*. Sie bestimmt zusammen mit der Kardinalität aus dem Projekt, wie viele Datensätze die Tabelle bekommt. Jede weitere FK-Spalte zieht nur Werte.
+
+Steht die Beziehung, bietet derselbe Dialog — später über den **Stift** in den Zeilenaktionen — drei weitere Angaben:
+
+![FK-Dialog mit Bedingungen, zusätzlichen Datensätzen und „Nachträglich füllen“](images/table-editor-fk-bedingungen.png)
+
+- **Bedingungen**: Zeilen aus Spalte der referenzierten Tabelle, Vergleich und Wert. Referenziert werden dann nur die Datensätze, die alle erfüllen — im Beispiel gibt es eine Lieferung nur zu Bestellungen mit `status in VERSANDT, GELIEFERT`
+- **Zusätzliche Datensätze**: So viele Datensätze, die die Bedingungen erfüllen, erzeugt ein Lauf in der referenzierten Tabelle obendrauf — damit es immer etwas zu referenzieren gibt
+- **Nachträglich füllen**: für zwei Tabellen, die aufeinander zeigen. Der Haken gehört an einen der beiden Fremdschlüssel; dessen Spalte wird nachgetragen, sobald die andere Tabelle existiert
+
+Die Einzelheiten stehen unter [Bedingungen](Funktionale-Dokumentation#bedingungen-nur-bestimmte-datensätze-referenzieren) und [Gegenseitige Referenzen](Funktionale-Dokumentation#gegenseitige-referenzen-nachträglich-füllen).
 
 ### Generator wählen und konfigurieren
 
@@ -218,9 +228,28 @@ Der **Play-Knopf in der Editor-Titelleiste** (<kbd>Strg</kbd>+<kbd>F5</kbd>) erz
 
 Alle Einstellungen je Dateityp stehen unter [Ausgabeformate](Ausgabeformate).
 
-## 8. Testdatenprojekt anlegen und laufen lassen (`.tdproject`)
+## 8. Verknüpfungsketten (`.tdchain`)
 
-Ein Testdatenprojekt bündelt eine Auswahl von Tabellen mit Datensatzanzahl, verknüpftem Python-Interpreter und Ausgabeordner. Anlegen über **„Datenschmiede: Neues Testdatenprojekt erstellen…“**.
+Zufällig erzeugte Daten enthalten selten genau die Konstellation, die ein Test braucht — einen Kunden aus der Schweiz, eine seiner Bestellungen mit dem Status `GELIEFERT` und die zugestellte Lieferung genau dieser Bestellung. Eine **Verknüpfungskette** legt eine solche Folge fest: eine eigene Datei mit eigenem Editor, angelegt über **„Datenschmiede: Neue Verknüpfungskette erstellen…“** oder **+** in der Ansicht **Ketten**.
+
+![Ketten-Editor, Tab „Kette“](images/ketten-editor-kette.png)
+
+Der Tab **„Kette“** enthält den **Namen** — unter ihm wählen Projekte die Kette aus —, eine Beschreibung und die **Schritte**:
+
+1. Jeder Schritt nennt eine **Tabelle** und beliebig viele **Bedingungen** über deren Spalten — Spalte, Vergleich und Wert, wie am Fremdschlüssel
+2. Ab dem zweiten Schritt steht darüber **„verknüpft über“**: der Fremdschlüssel, der den Schritt mit dem davor verbindet. Gibt es zwischen den beiden Tabellen genau einen, ist er schon gewählt
+
+Ein Lauf erzeugt je Kette und Schritt **einen Datensatz**, der die Bedingungen des Schritts erfüllt und genau mit dem Datensatz des Nachbarschritts verknüpft ist — zusätzlich zu dem, was die Tabellen ohnehin bekommen.
+
+![Ketten-Editor, Tab „Diagramm“](images/ketten-editor-diagramm.png)
+
+Der Tab **„Diagramm“** zeigt die Kette als Bild, gezeichnet wie das ER-Diagramm eines Projekts: je Schritt ein Kasten in der Reihenfolge der Schritte, die Fremdschlüssel als Kanten, die Bedingungen neben ihrer Spalte. Ein Klick auf einen Kasten öffnet die `.td`-Datei der Tabelle.
+
+**Wie oft** die Kette entsteht, steht nicht in ihr, sondern im Projekt, das sie auswählt — siehe [Tab „Ketten“](#tab-ketten). Alle Regeln stehen unter [Verknüpfungsketten](Funktionale-Dokumentation#verknüpfungsketten-tdchain).
+
+## 9. Testdatenprojekt anlegen und laufen lassen (`.tdproject`)
+
+Ein Testdatenprojekt bündelt eine Auswahl von Tabellen mit Datensatzanzahl, ausgewählten Verknüpfungsketten, verknüpftem Python-Interpreter und Ausgabeordner. Anlegen über **„Datenschmiede: Neues Testdatenprojekt erstellen…“**.
 
 ### Tab „Übersicht“
 
@@ -241,11 +270,21 @@ Alle Tabellen des Workspace als Baum, gruppiert nach den Segmenten ihres Schemas
 - **Checkbox**: Auswählen nimmt alle über Fremdschlüssel und Generator-Referenzen (rekursiv) benötigten Tabellen automatisch mit — ebenso die Tabellen, deren Datensätze in der Datei einer ausgewählten verschachtelt werden. Benötigte Tabellen lassen sich nicht abwählen, solange eine andere ausgewählte sie referenziert — so bleibt jede FK-Spalte auflösbar. Kommt ein Verweis auf eine Tabelle außerhalb des Projekts später dazu, steht sie ohne Häkchen da, und die Problems-Ansicht meldet es
 - **Datensätze**: **primäre** Tabellen (ohne ausgehenden Fremdschlüssel) bekommen eine feste Gesamtanzahl; **referenzierte** die Anzahl **je Datensatz** der referenzierten Tabelle — als feste Zahl (`5`) oder Bereich (`1..3`)
 
+### Tab „Ketten“
+
+![Projekt-Editor, Ketten-Tab](images/projekt-editor-ketten.png)
+
+Alle Verknüpfungsketten des Workspace zum Auswählen — je Zeile der Name, die Schritte auf einen Blick (`shop.core.kunden → shop.sales.bestellungen → shop.sales.lieferungen`) und der Pfad der Datei.
+
+- **Haken**: nimmt die Kette ins Projekt auf. Fehlen Tabellen ihrer Schritte im Projekt, kommen sie mit — samt allem, was sie über Fremdschlüssel und Generatoren brauchen; ihre Datensatzanzahl ist danach im Tab „Tabellen“ einzutragen. Wird der Haken entfernt, bleiben die Tabellen im Projekt
+- **Anzahl**: wie oft ein Lauf die Kette erzeugt — im Beispiel 25-mal, also 25 Kunden, 25 Bestellungen und 25 Lieferungen, die zusammengehören
+- der Knopf der Zeile öffnet die Kette in ihrem Editor, **„Neue Kette…“** legt eine an
+
 ### Tab „ER-Diagramm“
 
 ![Projekt-Editor, ER-Diagramm](images/projekt-editor-diagramm.png)
 
-Zeigt die Beziehungen spaltengenau, mit der Kardinalität am Pfeil und der Datensatzanzahl im Kasten — geschätzt aus der Konfiguration und, nach dem ersten Lauf, tatsächlich gezählt. Ein Verweis auf die eigene Tabelle erscheint als Schleife. Ein Klick auf einen Kasten öffnet die zugehörige `.td`-Datei.
+Zeigt die Beziehungen spaltengenau, mit der Kardinalität am Pfeil und der Datensatzanzahl im Kasten — geschätzt aus der Konfiguration und, nach dem ersten Lauf, tatsächlich gezählt. Ein Verweis auf die eigene Tabelle erscheint als Schleife, ein nachträglich gefüllter Fremdschlüssel als gestrichelte Kante. Ein Klick auf einen Kasten öffnet die zugehörige `.td`-Datei.
 
 Die Ansicht zeigt zunächst das ganze Diagramm; Ziehen und das Mausrad verschieben sie, <kbd>Strg</kbd>+Mausrad zoomt. **„Alle Spalten“** zeigt in den Kästen alle Spalten statt nur der Schlüsselspalten, **„SVG“** speichert das Diagramm als eigenständige Datei.
 
@@ -253,7 +292,7 @@ Die Ansicht zeigt zunächst das ganze Diagramm; Ziehen und das Mausrad verschieb
 
 ![Generator-Lauf mit Fortschrittsanzeige und Protokoll](images/generator-lauf.png)
 
-Während des Laufs erscheint eine **abbrechbare Benachrichtigung** mit Fortschrittsbalken, und das **Lauf-Protokoll** im Ausgabekanal „Datenschmiede“ schreibt live mit: Seed und Stichtag des Laufs, je Tabelle die Spalten mit Häkchen, Datensatzzahlen und geschriebene Dateien — inklusive `ctx.log`-Ausgaben eigener Generatoren und vollständiger Python-Tracebacks im Fehlerfall.
+Während des Laufs erscheint eine **abbrechbare Benachrichtigung** mit Fortschrittsbalken, und das **Lauf-Protokoll** im Ausgabekanal „Datenschmiede“ schreibt live mit: Seed und Stichtag des Laufs, je Tabelle die Spalten mit Häkchen, Datensatzzahlen, die Datensätze der Verknüpfungsketten je Schritt und geschriebene Dateien — inklusive `ctx.log`-Ausgaben eigener Generatoren und vollständiger Python-Tracebacks im Fehlerfall.
 
 Das Ergebnis: eine Datei je Tabelle gemäß ihrer Ausgabe-Konfiguration im aufgelösten Ausgabeordner — und, sobald Tabellen als SQL geschrieben wurden, ein Ladeskript `load_order.sql` mit ihrer Reihenfolge und den Fremdschlüsseln.
 
@@ -267,24 +306,25 @@ node <Erweiterung>/dist/cli.js run webshop.tdproject
 
 Er braucht **Node.js** ab Version 20 und liest dieselben Dateien wie der Run-Knopf. Optionen, `validate` und Rückgabewerte stehen unter [Kommandozeile](Funktionale-Dokumentation#kommandozeile).
 
-## 9. Fehler finden: die Problems-Ansicht
+## 10. Fehler finden: die Problems-Ansicht
 
 Eine Workspace-weite Hintergrund-Prüfung validiert **alle** Datenschmiede-Dateien — auch die, die in keinem Editor geöffnet sind — und trägt Probleme mit Sprungziel in VS Codes **Problems-Ansicht** ein (<kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>M</kbd>).
 
 ![Problems-Ansicht mit Datenschmiede-Meldungen](images/problems.png)
 
-Gemeldet werden unter anderem fehlende FK-Ziele, Tabellen, die ein Projekt braucht, aber nicht enthält, ungültige Generator-Parameter, `{spalte}`-Platzhalter auf nicht existierende Spalten, Referenzen auf umbenannte oder gelöschte Dateien, zyklische Referenzen, Leer-Anteile, die nicht gehen (etwa am Primärschlüssel), fehlende Gewichte, doppelte Namen, Python-Syntaxfehler in `.tdgen`- und `.filegen`-Zellen und kaputtes TOML/CSV mit genauer Zeile und Spalte.
+Gemeldet werden unter anderem fehlende FK-Ziele, Tabellen, die ein Projekt braucht, aber nicht enthält, ungültige Generator-Parameter, `{spalte}`-Platzhalter auf nicht existierende Spalten, Referenzen auf umbenannte oder gelöschte Dateien, Bedingungen auf Spalten, die es nicht gibt, Verknüpfungsketten, deren Schritte nicht (mehr) zusammenpassen, Ketten, die ein Projekt auswählt, die es aber nicht gibt, zyklische Referenzen, Leer-Anteile, die nicht gehen (etwa am Primärschlüssel), fehlende Gewichte, doppelte Namen, Python-Syntaxfehler in `.tdgen`- und `.filegen`-Zellen und kaputtes TOML/CSV mit genauer Zeile und Spalte.
 
 ### Umbenennen, ohne Verweise zu brechen
 
-Dateien dürfen umbenannt und verschoben werden, ohne dass Referenzen brechen — referenziert wird über logische Namen. Wird dagegen ein *Name* geändert — einer Tabelle, Spalte, Nachschlageliste, Listenspalte oder eines Generators —, bietet die Extension an, alle Verweise darauf nachzuziehen. **„Umbenennen…“** im Kontextmenü erledigt dasselbe ausdrücklich in einem Schritt, **„Verwendungen anzeigen“** listet vorher, wo ein Name überall steht. Was sich trotzdem nicht mehr auflösen lässt — etwa nach dem Löschen einer Datei —, melden alle betroffenen Stellen sofort. Mehr dazu unter [Umbenennen und Verwendungen](Funktionale-Dokumentation#umbenennen-und-verwendungen).
+Dateien dürfen umbenannt und verschoben werden, ohne dass Referenzen brechen — referenziert wird über logische Namen. Wird dagegen ein *Name* geändert — einer Tabelle, Spalte, Nachschlageliste, Listenspalte, Verknüpfungskette oder eines Generators —, bietet die Extension an, alle Verweise darauf nachzuziehen. **„Umbenennen…“** im Kontextmenü erledigt dasselbe ausdrücklich in einem Schritt, **„Verwendungen anzeigen“** listet vorher, wo ein Name überall steht. Was sich trotzdem nicht mehr auflösen lässt — etwa nach dem Löschen einer Datei —, melden alle betroffenen Stellen sofort. Mehr dazu unter [Umbenennen und Verwendungen](Funktionale-Dokumentation#umbenennen-und-verwendungen).
 
-## 10. Tipps
+## 11. Tipps
 
 - **Rohtext bearbeiten:** Jede Datei lässt sich per Rechtsklick auf den Tab → **„Reopen Editor With…“ → Text Editor** (oder „Als Text öffnen“ in der Seitenleiste) als Klartext öffnen — mit Syntaxhervorhebung, z. B. um kaputtes TOML zu reparieren oder Änderungen im Git-Diff zu prüfen.
 - **Git-Diffs bleiben klein:** Alle Editoren schreiben ihre Dateien in einem festen, diff-freundlichen Layout.
 - **Vorschau statt Testlauf:** Beide Vorschauen funktionieren jederzeit ohne Projekt — ideal beim Feilen an Generator-Parametern oder am Satzaufbau.
 - **Wiederholbare Läufe:** Seed und Stichtag im Projekt setzen — dann erzeugt jeder Lauf, an jedem Tag, dieselben Datensätze. Eine neue Tabelle oder Spalte lässt die Werte aller übrigen dabei unverändert.
+- **Bestimmte Konstellationen garantieren:** Braucht ein Test Datensätze, die über mehrere Tabellen zusammengehören, legt eine Verknüpfungskette sie fest; soll ein Fremdschlüssel nur immer passende Elternsätze finden, genügen Bedingungen mit „Zusätzliche Datensätze“.
 - **Temporäre Tabellen für Wertevorräte:** Eine Tabelle, aus der nur andere ziehen, braucht keine Datei zu schreiben.
 - **Beschreibungen nutzen:** Markdown-Beschreibungen an Tabellen, Spalten, Listen und Generatoren sind die eingebaute Dokumentation des Datenmodells — sie erscheinen auch in Tooltips und Auswahllisten. Das Beispielprojekt macht es vor.
 - **Bei großen Läufen `duckdb` installieren:** Das senkt den Spitzenspeicher deutlich, siehe [Performance](Performance).
