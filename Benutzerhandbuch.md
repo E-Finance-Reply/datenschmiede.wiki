@@ -76,7 +76,7 @@ erDiagram
     }
 ```
 
-Fünf Dinge zeigt das Beispiel zusätzlich: `geworben_von` macht aus den Kunden eine **Hierarchie** (Kunden werben Kunden, 70 % stehen an der Spitze), die Bestellungen werden als **JSON** geschrieben, in dem jede Bestellung ihre Positionen und ihre Lieferung enthält, eine Lieferung gibt es nur zu versandten und gelieferten Bestellungen (eine **Bedingung** am Fremdschlüssel), zwei **Mengenoperationen** rechnen nach dem Lauf mit den erzeugten Tabellen — `offene_bestellungen` (Bestellungen `MINUS` Lieferungen) und `laender` (`UNION` der Länder aus drei Tabellen) —, und **Seed** und **Stichtag** sind gesetzt — jeder Lauf erzeugt dieselben Datensätze.
+Fünf Dinge zeigt das Beispiel zusätzlich: `geworben_von` macht aus den Kunden eine **Hierarchie** (Kunden werben Kunden, 70 % stehen an der Spitze), die Bestellungen werden als **JSON** geschrieben, in dem jede Bestellung ihre Positionen und ihre Lieferung enthält, eine Lieferung gibt es nur zu versandten und gelieferten Bestellungen (eine **Beziehung** mit Bedingung, im [Tab „Beziehungen“](#tab-beziehungen-nur-bestimmte-datensätze-referenzieren)), zwei **Mengenoperationen** rechnen nach dem Lauf mit den erzeugten Tabellen — `offene_bestellungen` (Bestellungen `MINUS` Lieferungen) und `laender` (`UNION` der Länder aus drei Tabellen) —, und **Seed** und **Stichtag** sind gesetzt — jeder Lauf erzeugt dieselben Datensätze.
 
 **So probiert man es aus:**
 
@@ -135,15 +135,37 @@ Oben eine **Live-Suche** über alle Tabellen und Spalten des Workspace, darunter
 
 > **Wichtig:** Die **erste** FK-Spalte einer Tabelle, die auf eine *andere* Tabelle zeigt, ist die *treibende*. Sie bestimmt zusammen mit der Kardinalität aus dem Projekt, wie viele Datensätze die Tabelle bekommt. Jede weitere FK-Spalte zieht nur Werte.
 
-Steht die Beziehung, bietet derselbe Dialog — später über den **Stift** in den Zeilenaktionen — drei weitere Angaben:
+Geändert wird das Ziel später über den **Stift** in den Zeilenaktionen. Steht es, zeigt der Dialog für einen Verweis auf eine *andere* Tabelle den Haken **„Nachträglich füllen“** — für zwei Tabellen, die aufeinander zeigen: Er gehört an einen der beiden Fremdschlüssel; dessen Spalte wird nachgetragen, sobald die andere Tabelle existiert (siehe [Gegenseitige Referenzen](Funktionale-Dokumentation#gegenseitige-referenzen-nachträglich-füllen)). Bei einem Verweis auf die eigene Tabelle steht dort stattdessen die **maximale Tiefe** der Hierarchie, wie im Bild.
 
-![FK-Dialog mit Bedingungen, zusätzlichen Datensätzen und „Nachträglich füllen“](images/table-editor-fk-bedingungen.png)
+Auf **welche** Datensätze ein Fremdschlüssel zeigen darf, legt der Dialog nicht fest — dafür verweist er mit **„Beziehungen öffnen“** auf den Tab „Beziehungen“.
 
-- **Bedingungen**: Zeilen aus Spalte der referenzierten Tabelle, Vergleich und Wert. Referenziert werden dann nur die Datensätze, die alle erfüllen — im Beispiel gibt es eine Lieferung nur zu Bestellungen mit `status in VERSANDT, GELIEFERT`
-- **Zusätzliche Datensätze**: So viele Datensätze, die die Bedingungen erfüllen, erzeugt ein Lauf in der referenzierten Tabelle obendrauf — damit es immer etwas zu referenzieren gibt
-- **Nachträglich füllen**: für zwei Tabellen, die aufeinander zeigen. Der Haken gehört an einen der beiden Fremdschlüssel; dessen Spalte wird nachgetragen, sobald die andere Tabelle existiert
+### Tab „Beziehungen“: nur bestimmte Datensätze referenzieren
 
-Die Einzelheiten stehen unter [Bedingungen](Funktionale-Dokumentation#bedingungen-nur-bestimmte-datensätze-referenzieren) und [Gegenseitige Referenzen](Funktionale-Dokumentation#gegenseitige-referenzen-nachträglich-füllen).
+Ein Fremdschlüssel zeigt normalerweise auf *irgendeinen* Datensatz der referenzierten Tabelle. Der Tab **„Beziehungen“** schränkt das ein — für **alle Fremdschlüssel der Tabelle zugleich**. Eine Tabelle hat keine, eine oder beliebig viele Beziehungen; ihre Zahl steht im Titel des Tabs.
+
+![Tab „Beziehungen“ mit einer Beziehung](images/table-editor-beziehungen.png)
+
+**„Beziehung hinzufügen“** legt eine Karte an, mit einem Block je Fremdschlüssel-Spalte der Tabelle:
+
+- **Bedingungen**: Zeilen aus Spalte der referenzierten Tabelle, Vergleich und Wert. Der Fremdschlüssel zeigt in dieser Beziehung nur auf Datensätze, die sie erfüllen — im Beispiel gibt es eine Lieferung nur zu Bestellungen mit `status in VERSANDT, GELIEFERT`. Ab der zweiten Bedingung steht davor, wie sie an die vorige anschließt: **und** oder **oder** („und“ bindet stärker, wie in SQL). Ein Block ohne Bedingungen schränkt seinen Fremdschlüssel nicht ein
+- **Name** (optional): Er steht in Meldungen, im Protokoll des Laufs und im ER-Diagramm
+- **Fehlende Datensätze erzeugen** (der Haken unter den Bedingungen): Findet die Beziehung in der referenzierten Tabelle keinen passenden Datensatz, erzeugt der Lauf dort einen — und für einen eindeutigen Fremdschlüssel so viele, dass jeder seiner Datensätze ein eigenes Ziel hat. Eine Zahl ist nicht anzugeben
+
+Wie viele Datensätze die Tabelle bekommt, legt immer das **Projekt** fest — eine Beziehung hat keine eigene Anzahl.
+
+Mit **mehreren Beziehungen** gehört jeder Datensatz der Tabelle zu genau einer. So entsteht zum Beispiel eine **Verknüpfungstabelle**, deren Paare zusammenpassen, statt jeden Kunden mit jedem Produkt zu mischen:
+
+![Tab „Beziehungen“ mit zwei Beziehungen über zwei Fremdschlüssel](images/table-editor-beziehungen-mehrere.png)
+
+Hier merken sich Stammkunden (ab 2.500 Bonuspunkten) hochpreisige Artikel, die übrigen Kunden aus Deutschland und Österreich solche, die günstig oder gut lieferbar sind — und wer keiner Beziehung entspricht, bekommt keinen Eintrag. Der Fremdschlüssel `kunden_nr` *bestimmt die Datensätze*: Jede Beziehung erzeugt für jeden Kunden, der zu ihr passt, so viele Einträge, wie die Kardinalität des Projekts sagt. Die Tabelle `merkzettel` ist für dieses Bild gebaut und gehört nicht zum mitgelieferten Beispiel.
+
+Hat die Tabelle dagegen eine **eigene Anzahl** im Projekt, steht an jeder Beziehung das Feld **„Anteil“**: Es sagt, wie sich die Datensätze auf die Beziehungen verteilen.
+
+![Tab „Beziehungen“ mit zwei Beziehungen und ihren Anteilen](images/table-editor-beziehungen-anteile.png)
+
+Die Zahlen sind **Gewichte** und werden auf 100 % umgerechnet: `70` und `30` ergeben 70 % und 30 %, `2` und `1` zwei Drittel und ein Drittel; neben dem Feld steht, worauf der Anteil hinausläuft. Bleiben alle Felder leer, wird gleichmäßig verteilt. Im Bild gehen 70 % der Gutscheine an Stammkunden und 30 % an Kunden mit Newsletter; weil jeder Kunde höchstens einen Gutschein bekommt (der Fremdschlüssel ist eindeutig), sorgt „Fehlende Datensätze erzeugen“ dafür, dass es für jeden Gutschein einen passenden Kunden gibt. Auch die Tabelle `gutscheine` ist für das Bild gebaut: Ihr Fremdschlüssel wird nachträglich gefüllt, deshalb hat sie eine eigene Anzahl im Projekt. Mehr dazu unter [Welcher Datensatz zu welcher Beziehung gehört](Funktionale-Dokumentation#welcher-datensatz-zu-welcher-beziehung-gehört) und [Fehlende Datensätze erzeugen](Funktionale-Dokumentation#fehlende-datensätze-erzeugen).
+
+Alle Regeln stehen unter [Beziehungen](Funktionale-Dokumentation#beziehungen-nur-bestimmte-datensätze-referenzieren).
 
 ### Generator wählen und konfigurieren
 
@@ -308,7 +330,7 @@ Eine Workspace-weite Hintergrund-Prüfung validiert **alle** Datenschmiede-Datei
 
 ![Problems-Ansicht mit Datenschmiede-Meldungen](images/problems.png)
 
-Gemeldet werden unter anderem fehlende FK-Ziele, Tabellen, die ein Projekt braucht, aber nicht enthält, ungültige Generator-Parameter, `{spalte}`-Platzhalter auf nicht existierende Spalten, Referenzen auf umbenannte oder gelöschte Dateien, Bedingungen auf Spalten, die es nicht gibt, Mengenoperationen, deren Tabellen oder Spalten es nicht (mehr) gibt, zyklische Referenzen, Leer-Anteile, die nicht gehen (etwa am Primärschlüssel), fehlende Gewichte, doppelte Namen, Python-Syntaxfehler in `.tdgen`- und `.filegen`-Zellen und kaputtes TOML/CSV mit genauer Zeile und Spalte.
+Gemeldet werden unter anderem fehlende FK-Ziele, Tabellen, die ein Projekt braucht, aber nicht enthält, ungültige Generator-Parameter, `{spalte}`-Platzhalter auf nicht existierende Spalten, Referenzen auf umbenannte oder gelöschte Dateien, Beziehungen mit Bedingungen auf Spalten, die es nicht gibt, oder mit einem fehlenden oder ungültigen Anteil, Mengenoperationen, deren Tabellen oder Spalten es nicht (mehr) gibt, zyklische Referenzen, Leer-Anteile, die nicht gehen (etwa am Primärschlüssel), fehlende Gewichte, doppelte Namen, Python-Syntaxfehler in `.tdgen`- und `.filegen`-Zellen und kaputtes TOML/CSV mit genauer Zeile und Spalte.
 
 ### Umbenennen, ohne Verweise zu brechen
 
@@ -320,7 +342,8 @@ Dateien dürfen umbenannt und verschoben werden, ohne dass Referenzen brechen �
 - **Git-Diffs bleiben klein:** Alle Editoren schreiben ihre Dateien in einem festen, diff-freundlichen Layout.
 - **Vorschau statt Testlauf:** Beide Vorschauen funktionieren jederzeit ohne Projekt — ideal beim Feilen an Generator-Parametern oder am Satzaufbau.
 - **Wiederholbare Läufe:** Seed und Stichtag im Projekt setzen — dann erzeugt jeder Lauf, an jedem Tag, dieselben Datensätze. Eine neue Tabelle oder Spalte lässt die Werte aller übrigen dabei unverändert.
-- **Passende Elternsätze garantieren:** Soll ein Fremdschlüssel nur auf bestimmte Datensätze zeigen und dort immer etwas finden, genügen Bedingungen mit „Zusätzliche Datensätze“.
+- **Passende Elternsätze garantieren:** Soll ein Fremdschlüssel nur auf bestimmte Datensätze zeigen und dort immer etwas finden, genügt eine Beziehung mit Bedingungen und dem Haken „Fehlende Datensätze erzeugen“.
+- **Verknüpfungstabellen, deren Paare zusammenpassen:** Mehrere Beziehungen legen für beide Fremdschlüssel zugleich fest, wer zu wem gehört.
 - **Abgeleitete Dateien nicht erzeugen, sondern berechnen:** Was sich aus Tabellen ergibt — „alle ohne …“, „alle aus beiden“ —, schreibt eine Mengenoperation nach dem Lauf, passend zu den erzeugten Daten.
 - **Temporäre Tabellen für Wertevorräte:** Eine Tabelle, aus der nur andere ziehen, braucht keine Datei zu schreiben.
 - **Beschreibungen nutzen:** Markdown-Beschreibungen an Tabellen, Spalten, Listen und Generatoren sind die eingebaute Dokumentation des Datenmodells — sie erscheinen auch in Tooltips und Auswahllisten. Das Beispielprojekt macht es vor.

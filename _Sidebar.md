@@ -16,7 +16,7 @@
 - [Konzept](Funktionale-Dokumentation#konzept)
 - [Seitenleiste](Funktionale-Dokumentation#die-seitenleiste)
 - [Tabellen](Funktionale-Dokumentation#tabellen-td)
-- [FK-Bedingungen](Funktionale-Dokumentation#bedingungen-nur-bestimmte-datensätze-referenzieren)
+- [Beziehungen](Funktionale-Dokumentation#beziehungen-nur-bestimmte-datensätze-referenzieren)
 - [Hierarchien](Funktionale-Dokumentation#hierarchien-fremdschlüssel-auf-die-eigene-tabelle)
 - [Gegenseitige Referenzen](Funktionale-Dokumentation#gegenseitige-referenzen-nachträglich-füllen)
 - [Nachschlagelisten](Funktionale-Dokumentation#nachschlagelisten-lkp)

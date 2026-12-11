@@ -89,7 +89,7 @@ column = "code"
 - `type` ist einer der Spaltentypen `string`, `text`, `integer`, `float`, `decimal`, `boolean`, `date`, `datetime`, `time`, `uuid`, `email` oder `json`.
 - `fk_table`/`fk_column` werden nur bei `fk = true` geschrieben; `fk_table` ist die logische Identität der Zieltabelle — auch die eigene Tabelle (eine Hierarchie).
 - `fk_deferred = true` direkt darunter: Der Fremdschlüssel wird **nachträglich gefüllt** — für zwei Tabellen, die aufeinander zeigen — und bestimmt nie die Datensatzanzahl seiner Tabelle.
-- `fk_conditions = [ … ]` steht nur dort, wo der Fremdschlüssel **Bedingungen** hat: je Bedingung eine Zeile `{ column = "…", operator = "…", value = "…" }` mit der Spalte der referenzierten Tabelle, dem Vergleich (`=`, `!=`, `<`, `<=`, `>`, `>=`, `in`) und dem Wert als Text. `fk_additional_records = 25` darunter nennt, wie viele Datensätze, die diese Bedingungen erfüllen, ein Lauf in der referenzierten Tabelle zusätzlich erzeugt; es fehlt, wo es keine sind.
+- **Bedingungen** eines Fremdschlüssels stehen nicht an der Spalte, sondern in den [Beziehungen](#beziehungen) hinter allen Spalten.
 - `hidden = true` an einer Spalte: Sie wird erzeugt (und ist für Generatoren lesbar), aber **nicht** in die Ausgabedatei geschrieben.
 - `unique = true` an einer Spalte: Ihre Werte sind eindeutig (UQ im Grid). Die einzige Primärschlüssel-Spalte ist es auch ohne den Schlüssel.
 - `null_percent = …` an einer Spalte: der Anteil leerer Werte in Prozent (0 bis 100, Dezimalstellen erlaubt; Leer % im Grid).
@@ -98,9 +98,11 @@ column = "code"
 - **Alle Parameterwerte sind Strings** — auch Zahlen. Ungültige Eingaben bleiben so erhalten und werden von der Validierung gemeldet, statt stillschweigend zu verschwinden. Ein Wert darf statt eines festen Werts andere Spalten derselben Tabelle als `{spalte}` referenzieren (siehe [Generatoren](Generatoren#parameter-aus-anderen-spalten-spalte)).
 - Die maximale Tiefe einer Hierarchie steht beim Fremdschlüssel-Generator: `generator = "foreign-key"` mit `max_depth = "3"` in `[columns.generator_params]`.
 - `driving_lookup = "<listenname>"` auf oberster Ebene: Die Tabelle bekommt **genau einen Datensatz je Zeile** dieser Nachschlageliste; die Datensatzanzahl kommt dann aus der Liste und nicht aus dem Projekt.
-- `[output]` steht **vor** den `[[columns]]`.
+- `[output]` steht **vor** den `[[columns]]`, die `[[relations]]` stehen **dahinter**.
 
-Ein Fremdschlüssel mit Bedingung, wie ihn `shop.sales.lieferungen` im Beispiel trägt:
+### Beziehungen
+
+Die Beziehungen einer Tabelle (Tab „Beziehungen“, siehe [Funktionale Dokumentation](Funktionale-Dokumentation#beziehungen-nur-bestimmte-datensätze-referenzieren)) stehen **hinter allen Spalten**: je Beziehung ein Block `[[relations]]`, darunter je eingeschränktem Fremdschlüssel ein `[[relations.keys]]`. So trägt `shop.sales.lieferungen` im Beispiel ihre eine Beziehung (die Beschreibung der Spalte ist hier gekürzt):
 
 ```toml
 [[columns]]
@@ -110,12 +112,48 @@ pk = false
 fk = true
 fk_table = "shop.sales.bestellungen"
 fk_column = "bestell_nr"
-fk_conditions = [
-	{ column = "status", operator = "in", value = "VERSANDT, GELIEFERT" },
-]
 unique = true
 description = "Zugehörige Bestellung — nur versandte und gelieferte"
+
+# … die übrigen Spalten …
+
+[[relations]]
+name = "versandt oder geliefert"
+
+[[relations.keys]]
+column = "bestell_nr"
+conditions = [
+	{ column = "status", operator = "in", value = "VERSANDT, GELIEFERT" },
+]
 ```
+
+Mit Anteilen — für eine Tabelle, deren Datensatzanzahl kein Fremdschlüssel bestimmt —, einer „oder“-Verknüpfung und dem Erzeugen fehlender Datensätze:
+
+```toml
+[[relations]]
+name = "aktiv in DE/AT oder VIP"
+share = 70
+
+[[relations.keys]]
+column = "customer_id"
+conditions = [
+	{ column = "status", operator = "=", value = "aktiv" },
+	{ column = "land", operator = "in", value = "DE, AT" },
+	{ connector = "or", column = "vip", operator = "=", value = "true" },
+]
+create_missing = true
+
+[[relations]]
+name = "alle übrigen"
+share = 30
+```
+
+- `name` wird immer geschrieben und ist leer (`""`), wo die Beziehung keinen Namen trägt.
+- `share` steht nur dort, wo die Beziehung einen **Anteil** trägt: ihr Gewicht an den Datensätzen der Tabelle, als Zahl (`share = 70`, `share = 2.5`). Gelesen wird er, wo kein Fremdschlüssel die Datensatzanzahl der Tabelle bestimmt und sie mehr als eine Beziehung hat.
+- `[[relations.keys]]`: `column` nennt die Fremdschlüssel-Spalte der eigenen Tabelle, `conditions` hat je Bedingung eine Zeile `{ column = "…", operator = "…", value = "…" }` mit der Spalte der referenzierten Tabelle, dem Vergleich (`=`, `!=`, `<`, `<=`, `>`, `>=`, `in`) und dem Wert als Text. Davor steht `connector = "or"`, wo die Bedingung mit „oder“ an die vorige anschließt; „und“ wird nicht geschrieben.
+- `create_missing = true` darunter steht, wo ein Lauf die Datensätze, die der Beziehung in der referenzierten Tabelle fehlen, selbst erzeugt; es fehlt sonst.
+- Ein Fremdschlüssel **ohne Bedingungen** bekommt keinen `[[relations.keys]]`-Block — er ist in der Beziehung nicht eingeschränkt.
+- **Ältere Dateien**, in denen die Bedingungen noch als `fk_conditions = [ … ]` an der Spalte stehen, werden weiter gelesen — als **eine** Beziehung mit einem Eintrag je solcher Spalte — und beim nächsten Speichern in dieser Form geschrieben. Ein `fk_additional_records`, `additional_records` oder `records` einer Beziehung aus früheren Versionen wird dabei nicht mehr gelesen und entfällt.
 
 ### Ausgabe-Blöcke
 
